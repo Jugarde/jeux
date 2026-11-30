@@ -1,0 +1,1 @@
+Three.js r128 runtime and matching legacy examples, vendored from the npm package `three@0.128.0` (jsDelivr distribution). The included `LICENSE` applies. Keep these files on the same version; they expose the legacy global `THREE` API used by the game.
