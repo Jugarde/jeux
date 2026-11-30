@@ -1,0 +1,118 @@
+# Paul Ricard GT Experience
+
+Prototype de course 3D en navigateur. Le fichier principal est `Paul-Ricard-Pro-Circuit-Corrige.html`. Les variantes historiques sont conservées dans `archive/legacy/`.
+
+## Lancer le jeu
+
+Le jeu utilise des scripts et des modèles locaux. Depuis ce dossier, démarre un serveur HTTP local :
+
+```sh
+python3 -m http.server 8000
+```
+
+Puis ouvre [http://localhost:8000/](http://localhost:8000/) dans un navigateur compatible WebGL. Le bouton d’import des modèles reste disponible si le chargement automatique des GLB échoue.
+
+Three.js r128 et ses extensions sont livrés dans `vendor/three-r128/` avec leur licence MIT. Les deux modèles `.glb` sont chargés depuis le dossier du projet. Vérifie leurs droits et ceux des marques/circuit avant toute diffusion publique ou commerciale.
+
+## Commandes
+
+- `Z` ou `W` / flèche haut : accélérer ; `S` / flèche bas : freiner.
+- `Q` / flèche gauche : braquer à gauche ; `D` / flèche droite : braquer à droite.
+- `Échap` : pause/reprise ; `G` : garage ; `R` : replacer la voiture.
+- `C` : changer de caméra ; `M` : boîte auto/manuelle ; `E`/`A` : monter/descendre un rapport en manuel.
+- `T` : antipatinage ; `B` : ABS ; `X` : aide de direction ; `L` : trajectoire ; `N` : météo.
+- `P` dans le garage : changer la peinture. Sur écran tactile, utilise les commandes affichées en course.
+
+## Rework visuel et jouabilité
+
+- Garage 3D, éclairage de studio, matériaux des voitures et décor méditerranéen revus.
+- HUD épuré ; télémétrie détaillée activable dans les réglages.
+- Réglages persistants de qualité, volume, trajectoire et aides ; interfaces adaptées aux petits écrans.
+- Rendu allégé : ombres PCF nettes à 512 px en qualité équilibrée (1024 px en haute qualité) et résolution plafonnée pour limiter les à-coups GPU sur les écrans haute densité.
+- IA avec anticipation du freinage, choix de voie, dépassement, distance de sécurité et gestion des contacts. Leur physique tourne à 150 Hz ; celle du joueur reste à 300 Hz pour alléger le processeur sans réduire la précision des commandes.
+- Tours validés par checkpoints ordonnés ; sortie complète de piste ou repositionnement invalide le record.
+- Chronométrage suspendu pendant les pauses ; classement et temps d’arrivée conservés.
+
+## Organisation
+
+- `styles/game.css` : présentation et adaptation des interfaces.
+- `src/interface.js` : réglages, préférences et navigation des dialogues.
+- `src/race-logic.js` : trafic, contacts, validation des tours et formatage des temps.
+- `assets/mediterranean-pines.png` : atlas de végétation généré pour ce projet, chargé localement.
+- `tests/race-logic.test.cjs` : tests unitaires, exécutables avec `node --test tests/race-logic.test.cjs`.
+
+Le HTML doit être conservé avec ses scripts, styles, modèles et textures. Les sauvegardes antérieures sont dans `archive/legacy/`. L’ancien prompt Claude contient un instantané antérieur du code.
+
+## Optimisations et détails de piste (mise à jour v2)
+
+- Vibreurs rouges et blancs légèrement surélevés, construits en rubans continus avec peu d'appels de rendu ; les zones bleues et blanches de dégagement déjà présentes dans la texture sont conservées.
+- Boucle caméra allégée : vecteurs temporaires réutilisés et matrice de projection recalculée uniquement lorsque le champ de vision change suffisamment.
+- Adaptation de résolution plus réactive pour intervenir avant que les ralentissements deviennent trop visibles.
+- Les commandes, la simulation physique, les voitures, les adversaires et le tracé du circuit restent inchangés.
+
+## Vérifications et limites
+
+Sept tests unitaires passent. Les parcours garage, départ, conduite, pause, réglages et résultats ont été contrôlés dans Chromium, ainsi que les interfaces en 1440 × 900 et 390 × 844. Une simulation de neuf minutes avec cinq adversaires a permis aux cinq IA de terminer trois tours sans sortie de piste dans ce scénario. Cela ne couvre pas toutes les interactions possibles avec un joueur.
+
+Profil de rendu Chromium en course avec cinq IA : environ 60 images/s, médiane 16,7 ms, 95e/99e percentile 17,7 ms et aucune image au-dessus de 20 ms sur la fenêtre mesurée. Mesure ponctuelle sur une machine et un navigateur ; les résultats varient selon le GPU et la résolution.
+
+Le jeu reste un prototype : dégâts, pénalités de course complètes et calibration physique contre des données réelles restent à développer. Les performances et commandes tactiles doivent encore être évaluées sur des téléphones réels. La référence dans `docs/design/garage-visual-reference.png` reste une intention artistique ; le garage actuel utilise les modèles 3D locaux dans un studio sombre.
+
+## Physique stabilisée et rendu adaptatif (mise à jour)
+
+- **Moins de glisse de l'arrière** : répartition de freinage plus vers l'avant, pneus arrière plus raides que l'avant, réserve d'adhérence latérale à l'arrière (cercle de frottement) pour l'ABS et l'antipatinage, frein moteur plus doux, et stabilisation de lacet de type ESC quand les aides sont actives (touche `X`). Le braquage est un peu plus direct (rapport 0,45 au lieu de 0,37, aussi utilisé par la direction des IA).
+- **Résolution dynamique** (Réglages → Résolution dynamique) : si le PC descend sous environ 46 images/s, la netteté baisse par paliers (jusqu'à 0,5 de résolution) et remonte quand il y a de la marge. Si la baisse n'améliore rien (processeur limitant), elle est annulée et, en dernier recours, les ombres sont coupées. Au premier lancement, un moteur de rendu logiciel est détecté et passe en qualité « Fluidité ».
+- **Sensation de vitesse** : fumée des pneus et traces de gomme (un appel de rendu chacun), vignette de vitesse, léger tremblement de caméra sur vibreurs et chocs.
+- `tests/physics-stability.test.cjs` : essais de stabilité extraits directement du HTML (`node --test tests/*.test.cjs`).
+- `Paul-Ricard-GT-Experience-M4-optimise.html` (variante autonome ancienne, avec Three.js via Internet et BMW M4 intégrée) a reçu uniquement le correctif de physique ; les effets et la résolution dynamique ne sont que dans `Paul-Ricard-Pro-Circuit-Corrige.html`.
+- Non vérifié dans un navigateur : ces changements ont été validés par simulation Node et contrôle de syntaxe, pas par une partie jouée.
+
+
+## Rework environnement circuit — 19/11/2026
+
+- Complexe de stands le long de la ligne droite principale : garages, portes, façade vitrée, étage supérieur, auvent et tour de contrôle.
+- Grande tribune principale à gradins avec sièges instanciés, toiture et tribunes secondaires.
+- Clôtures de sécurité périphériques avec poteaux, lisses et maillage métallique, rendus en géométrie instanciée / segments pour limiter les appels de rendu.
+- Panneaux de circuit, signalétique de freinage 150/100/50 m et panneaux au bord de piste.
+- Végétation méditerranéenne renforcée dans les zones sûres, en plus des arbres et reliefs déjà présents.
+- L'asphalte v3 conserve ses traces de gomme, ses joints discrets et son bump map. La physique, les commandes et les modèles de voitures ne sont pas modifiés par ce rework.
+
+Les nouveaux bâtiments et panneaux sont des éléments procéduraux créés dans Three.js ; ils ne sont pas des scans photogrammétriques ni des modèles officiels du circuit. Les essais automatisés couvrent les règles de course et la stabilité physique, pas un benchmark graphique sur le ThinkPad.
+
+## IA rapides et correction des barrières en virages serrés — 25/11/2026
+
+- **Barrières et clôtures sans repli sur la piste** : ajout d'un profil de déport géométrique sans auto-intersection (`buildSafeOffsetProfile`) pour les glissières bleues, les clôtures grillagées, les bords de piste et les vibreurs dans les épingles et chicanes serrées (Chicane Nord, Épingle de l'École, Virage du Camp, Hôtel, Bendor), ainsi qu'un contrôle de dégagement sur les panneaux de piste et de freinage.
+- **IA nettement plus rapides (~20 à 22 s gagnées au tour)** : suppression du plafond artificiel de virage à `0,76 g` et du bridage global `× 0,87`, exploitation à `92 %` de la trajectoire idéale tendue, profil de vitesse dédié par voiture/pilote intégrant l'appui aérodynamique et la limite de braquage haute vitesse, rétrogradages anticipés dans la plage de puissance, maintien des pleins gaz en ligne droite et dépassements plus fluides dans `src/race-logic.js`.
+- **Intégration complète du modèle 3D BMW M4 Competition (`2021_bmw_m4_competition.glb`) avec roues redressées** : chargement local automatique (comme la Porsche 911 GT3 RS et la Nissan GT-R Nismo), redressement exact de la pose braquée de `20°` des deux ensembles de roues avant et du volant intérieur, extraction des 4 roues (rotation sans voile + braquage avant avec étriers fixes en rotation), prise en charge des 4 peintures BMW du garage (`Material_692`) et présence de la BMW M4 sur la grille IA.
+
+## Circuit de Nevers Magny-Cours et nouveau Showroom 3D — 26/11/2026
+
+- **Modélisation complète du Circuit de Nevers Magny-Cours (4,41 km · 17 virages)** : tracé fermé complet (Ligne droite des stands, Grande Courbe, Virage d'Estoril, Ligne droite du Golf, Épingle d'Adélaïde, Chicane du Nürburgring, Virage du 180°, Chicane d'Imola, Château d'Eau, Virage et Chicane du Lycée) avec texture dédiée (enrobé foncé, vibreurs rouge/blanc FIA, bandes d'herbe bourguignonne et bacs à graviers ratissés), glissières Armco métalliques sans auto-intersection, collines vertes du Morvan, stands et tribunes orientés automatiquement vers la piste, panneaux de freinage 150/100/50 m, zones DRS, Speed Trap, secteurs et records séparés par circuit et voiture.
+- **Sélecteur de circuit dans le salon** : bascule instantanée entre **Magny-Cours** et **Paul Ricard** avec plan miniature coloré par secteur, caractéristiques du tracé et meilleur temps personnel, tout en recalculant la piste 3D, la trajectoire idéale (`RL`) et les profils de vitesse IA.
+- **Showroom 3D / Salon nettement amélioré** :
+  - Scène studio complète : plateau tournant métal brossé avec cerclage usiné et anneau LED rouge discret, ombre de contact AO sous la voiture, sol studio semi-réfléchissant, cyclorama courbe, colonnes lumineuses et 3 softboxes zénithales réfléchies sur la carrosserie (PMREM studio enrichi + éclairage 3 points Key/Fill/Rim et ombre haute précision dédiée au showroom).
+  - Caméra rapprochée et fluide (`FOV 36°`, amortissement progressif), orbite horizontale **et** verticale à la souris/tactile, zoom molette, rotation automatique activable/désactivable (`ROTATION`) et 5 angles prédéfinis (`3/4 AVANT`, `3/4 ARRIÈRE`, `PROFIL`, `FACE`, `ROUES`).
+  - Interface salon vitrée laissant la voiture totalement dégagée au centre : nom de la peinture sélectionnée affiché en direct, cartes véhicules affichant les 4 fiches techniques complètes + barres de performances (`PUISS.`, `TENUE`, `FREIN`) + badge motorisation/transmission.
+
+## Accueil épuré avec bouton Garage, Phares nocturnes réalistes et Mode Pluie — 30/11/2026
+
+- **Accueil épuré + Bouton `GARAGE` ouvrant le Showroom 3D dédié** : suppression de la rangée de voitures en bas de l'écran d'accueil, remplacée par un bouton **`GARAGE`** affichant la voiture active et ouvrant la vue **Showroom 3D** plein écran (défilement gauche/droite `‹`/`›` ou `◄`/`►`, onglets rapides, pastilles de peinture avec nom exact, 5 angles caméra, rotation 360°, fiche technique complète, bouton **`PHARES`** pour allumer les optiques dans le studio).
+- **Phares et feux arrière réalistes en mode Nuit (et Pluie)** : système complet `attachRealisticCarLights` adapté aux coordonnées optiques de chaque voiture (Porsche 911 GT3 RS, Nissan GT-R Nismo, BMW M4 Competition) avec double projecteurs LED/Xénon longue portée + projecteur large de virage, cônes lumineux volumétriques doux (masqués en vue cockpit), nappe lumineuse asymétrique projetée sur l'asphalte, halos d'optiques, feux arrière et stop rouges avec reflet sur la piste, éclairage des stands/portique de départ et phares/feux stop sur les 5 adversaires IA.
+- **Mode Pluie complet (`PLUIE`, touche `N` ou bouton météo)** : ciel d'orage animé et brume atmosphérique, piste mouillée brillante réfléchissant le ciel et les phares, pluie 3D dynamique (950 gouttes étirées en 1 seul appel de rendu `RainFX`), gerbes d'eau derrière les roues du joueur et des IA (`TireFX`), ambiance sonore de pluie filtrée, physique pluie réaliste (`P.wet`, ~18 % d'adhérence en moins, vibreurs plus glissants, refroidissement accru des pneus) avec adaptation automatique de la trajectoire de freinage 3D et des profils de vitesse IA.
+
+## Rythme IA 1'39–1'41, tribunes ouvertes, sélecteur météo direct et peinture libre — 30/11/2026
+
+- **IA calibrées sur le rythme joueur : `1'32` au Paul Ricard et `1'34` à Magny-Cours** : anticipation de courbure signée (`AI_LINE_GEOM.KS`), actionneurs de direction/pédales dédiés aux adversaires (`createDrivingSim(false)` sans toucher à la physique du joueur), exploitation pleine largeur de piste (`ASPHALT_HALF_WIDTH - 0,85 m`) et BoP GT3 dédiée par circuit et voiture (`1:31.8 – 1:32.2` sur Paul Ricard et `1:33.9 – 1:34.5` sur Magny-Cours en niveau Équilibrés, zéro sortie de piste).
+- **Tribunes totalement ouvertes face à la piste** : suppression du mur plein qui obstruait l'avant de la grande tribune, mur coupe-vent conservé uniquement à l'arrière (`standDir * 17.5`), gradins en béton étagés sous les 9 rangées de sièges et recul de 3 m derrière le grillage de sécurité (`offset: 45`).
+- **Bouton de choix direct de la météo** : menu déroulant **`MÉTÉO`** dans l'en-tête permettant de choisir directement en un clic **Soleil**, **Golden Hour**, **Nuit 24H** ou **Pluie** (également accessible dans le panneau **Réglages** en pleine session).
+- **Personnalisation peinture sur toute la palette RGB** : ajout dans le Showroom 3D d'un sélecteur **`COULEUR LIBRE`** (`<input type="color">`) avec mise à jour temps réel 60 FPS sur la voiture 3D, choix de finition (**BRILLANT**, **MÉTAL**, **MAT**) et sauvegarde automatique par voiture.
+
+## Système d'argent & Atelier d'améliorations sur 10 niveaux (v2) — 30/11/2026
+
+- **Système économique & sauvegarde multi-couches persistante** : budget de départ de **15 000 €**, enregistrement automatique à chaque amélioration, gain de tour/course, changement de peinture et à la fermeture de l'onglet sur **3 couches simultanées** (`localStorage`, base locale `IndexedDB` `paul-ricard-gt-save-db` et secours `window.name`), avec indicateur horodaté en direct (`✓ Sauvegardé à HH:MM:SS`), bouton **`SAUVEGARDER`**, et **Export / Import de fichier `.json`** (`gt-experience-sauvegarde.json`) dans l'Atelier et dans les Réglages.
+  - **Entraînement** : `+2 500 €` par tour propre validé (`+1 000 €` si hors limites) + `+5 000 €` de bonus en cas de nouveau record personnel.
+  - **Course** : `+1 500 €` par tour propre (`+500 €` hors limites) + `+5 000 €` par nouveau record + prime de classement en fin de course (`18 000 €` pour la 1re place jusqu'à `3 500 €` pour la 6e), modulée selon la distance (`3 / 5 / 10` tours) et le niveau IA (*Découverte*, *Équilibrés*, *Experts*).
+- **Atelier Performance dans le Garage / Showroom 3D** : amélioration indépendante de chaque voiture (Porsche 911 GT3 RS, Nissan GT-R Nismo, BMW M4 Competition) sur **10 niveaux** (`Niv. 0` origine → `Niv. 10` max) pour 3 organes avec effet réel dans la physique 4 roues et la trajectoire de freinage 3D :
+  - **Moteur (10 niveaux)** : augmente la puissance (`+2,8 %` / niv., jusqu'à `+28 %`), la vitesse de pointe (`+1,4 %` / niv.) et le rupteur (`+30 tr/min` / niv.) avec allongement automatique du rapport de pont.
+  - **Freins (10 niveaux)** : augmente la puissance de freinage, la réactivité pédale et l'adhérence longitudinale au freinage (`+2,6 %` / niv., jusqu'à `+26 %`) pour freiner plus tard en toute stabilité.
+  - **Turbo (10 niveaux)** : ajoute un kit turbo progressif dès le niveau 1 sur la Porsche GT3 RS (avec son de dump-valve et affichage `BAR` en direct) ou augmente la suralimentation des GT-R / M4, tout en renforçant puissance (`+2,4 %` / niv.), vitesse max (`+1,1 %` / niv.) et couple à mi-régime.
