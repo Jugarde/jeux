@@ -19,7 +19,7 @@ Three.js r128 et ses extensions sont livrés dans `vendor/three-r128/` avec leur
 - `Z` ou `W` / flèche haut : accélérer ; `S` / flèche bas : freiner.
 - `Q` / flèche gauche : braquer à gauche ; `D` / flèche droite : braquer à droite.
 - `Échap` : pause/reprise ; `G` : garage ; `R` : replacer la voiture.
-- `C` : changer de caméra ; `M` : boîte auto/manuelle ; `E`/`A` : monter/descendre un rapport en manuel.
+- `C` : changer de caméra ; `V` (maintenir) : regarder derrière ; `M` : boîte auto/manuelle ; `E`/`A` : monter/descendre un rapport en manuel.
 - `T` : antipatinage ; `B` : ABS ; `X` : aide de direction ; `L` : trajectoire ; `N` : météo.
 - `P` dans le garage : changer la peinture. Sur écran tactile, utilise les commandes affichées en course.
 
@@ -116,3 +116,19 @@ Les nouveaux bâtiments et panneaux sont des éléments procéduraux créés dan
   - **Moteur (10 niveaux)** : augmente la puissance (`+2,8 %` / niv., jusqu'à `+28 %`), la vitesse de pointe (`+1,4 %` / niv.) et le rupteur (`+30 tr/min` / niv.) avec allongement automatique du rapport de pont.
   - **Freins (10 niveaux)** : augmente la puissance de freinage, la réactivité pédale et l'adhérence longitudinale au freinage (`+2,6 %` / niv., jusqu'à `+26 %`) pour freiner plus tard en toute stabilité.
   - **Turbo (10 niveaux)** : ajoute un kit turbo progressif dès le niveau 1 sur la Porsche GT3 RS (avec son de dump-valve et affichage `BAR` en direct) ou augmente la suralimentation des GT-R / M4, tout en renforçant puissance (`+2,4 %` / niv.), vitesse max (`+1,1 %` / niv.) et couple à mi-régime.
+
+## IA naturelles en ligne droite et courbes fluides (v2.1) — 01/12/2026
+
+- **Vitesses en ligne droite réalistes (`topCap: 1.00`, `power: 1.08–1.10`)** : suppression du boost artificiel en ligne droite ; les IA atteignent désormais la même vitesse de pointe que les voitures de série (`~270–284 km/h` à Magny-Cours et `~232–243 km/h` au Paul Ricard) tout en conservant le rythme cible au tour (`~1'30` Magny-Cours / `~1'32` Paul Ricard, `0` sortie de piste).
+- **Trajectoires rondes et fluides en virage (fin des virages carrés)** : lissage ample sur 60 passes de la trajectoire idéale (`RL.off`), double courbure (`KS` lissée sur fenêtre large `-6..6` pour un braquage progressif + `KP` précise `-2..2` pour les épingles), visée anticipée allongée (`9,2 → 26 m`), filtrage exponentiel du braquage (`ai.steerSmooth`), rampe de volant naturelle (`6,5 / 4,8`) et changements de voie progressifs en dépassement.
+
+## Circuit du Mans (Bugatti), Voiture Fantôme, Vue Arrière, Aspiration, Pneus/Allègement & Couleurs Détaillées (v2.2) — 04/12/2026
+
+- **3e Circuit : Le Mans — Circuit Bugatti (4,19 km · 11 virages)** : tracé fermé complet (Ligne droite des stands, Courbe Dunlop, Chicane & **Passerelle Dunlop 3D** avec arche pneu géant, panneau jaune/bleu et éclairage LED 24H nocturne, Descente & Virage de La Chapelle, Musée, Garage Vert, Ligne droite & Chicane du Chemin aux Bœufs, S Bleus, Chicane du Raccordement Ford), texture dédiée avec **vibreurs bleu et jaune Le Mans**, herbe sarthoise, 3 onglets de sélection (`MAGNY-COURS | PAUL RICARD | LE MANS`), records séparés et IA calibrées (~`1'30–1'31`, `0` sortie de piste, courbes fluides).
+- **Voiture fantôme (Ghost Car) & Delta temps en direct** : en mode Entraînement, ton meilleur tour propre par circuit et par voiture est automatiquement enregistré (`localStorage` + `IndexedDB`), rejoué sous forme d'hologramme cyan translucide sur la piste et sur la mini-carte, accompagné d'un indicateur d'écart temps en direct (`FANTÔME −0.42 s` en vert / `+0.18 s` en rouge). Désactivable à tout moment dans les **Réglages**.
+- **Touche pour regarder derrière (`V` maintenu)** : bascule instantanée vers une vue arrière dégagée dans les 4 caméras (Poursuite, Basse, Capot, Cockpit) avec badge HUD `◄ VUE ARRIÈRE [V]` et retour instantané au relâchement.
+- **Aspiration (*Slipstream*) en Course** : rouler dans le sillage d'un adversaire IA au-dessus de 120 km/h réduit la traînée aérodynamique jusqu'à `-30 %` (+10 à +14 km/h en ligne droite) avec affichage du badge `ASPIRATION +XX%`.
+- **2 nouveaux onglets d'Atelier Performance sur 10 niveaux** (soit **5 catégories × 10 niveaux = 50 niveaux / voiture · 150 au total**, sauvegardés dans le système multi-couches + `.json`) :
+  - **Pneus (`tires`, 10 niveaux)** : augmente l'adhérence latérale et longitudinale en virage (`+1,8 %` grip & tenue par niveau) et réduit l'usure des gommes jusqu'à `−45 %`.
+  - **Allègement (`chassis`, 10 niveaux)** : réduit la masse de `−18 kg` par niveau (jusqu'à `−180 kg` au niveau 10) avec gain mesurable en accélération, freinage et vivacité en courbe.
+- **Personnalisation visuelle poussée (Jantes, Étriers & Rouge Porsche / Accents)** : dans le Showroom 3D, trois sélecteurs de couleur indépendants temps réel 60 FPS (**JANTES**, **ÉTRIERS**, **ROUGE PORSCHE** / **ROUGE NISMO** / **ACCENTS M**) + bouton **`↺ ORIGINE`** permettent de recolorer librement les jantes rouges (`Paint1Mtl`, `Wheel01*`), les étriers jaunes (`Paint2Mtl`, `Caliper*`) et tous les éléments rouges de la Porsche 911 GT3 RS (`Secondary1Mtl`, `PatternColor1Mtl`, `Rollcage1/2Mtl`, `Springtop1Mtl`), ainsi que les jantes/étriers/accents des Nissan GT-R Nismo et BMW M4 Competition (en conservant les couleurs d'origine sur les voitures IA).
