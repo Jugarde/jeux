@@ -42,8 +42,8 @@ canvas#webglCanvas{position:fixed;inset:0;display:block;width:100%;height:100%;z
 .workshop-kicker{display:block;font-size:8.5px;font-weight:800;letter-spacing:.22em;color:#ff9f84}
 .workshop-header h3{margin:2px 0 0;font-size:13.5px;font-weight:700;color:#f8fafc}
 .workshop-stage-badge{font-size:9px;font-weight:800;letter-spacing:.1em;padding:4px 8px;border-radius:999px;background:rgba(250,204,21,.14);border:1px solid rgba(250,204,21,.45);color:#fde047;white-space:nowrap}
-.workshop-list{display:flex;flex-direction:column;gap:9px;flex:1}
-.upgrade-card{padding:10px 11px;border-radius:9px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;gap:6px;transition:border-color .18s,background .18s}
+.workshop-list{display:flex;flex-direction:column;gap:7px;flex:1}
+.upgrade-card{padding:8px 10px;border-radius:9px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;gap:5px;transition:border-color .18s,background .18s}
 .upgrade-card:hover{border-color:rgba(255,255,255,.2)}
 .upgrade-card.upgraded-flash{animation:upgradeFlash .55s ease}
 @keyframes upgradeFlash{0%{border-color:#4ade80;background:rgba(74,222,128,.22);box-shadow:0 0 22px rgba(74,222,128,.35)}100%{border-color:rgba(255,255,255,.09);background:rgba(255,255,255,.035);box-shadow:none}}
@@ -123,9 +123,9 @@ canvas#webglCanvas{position:fixed;inset:0;display:block;width:100%;height:100%;z
 
 .studio-stage-bar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-top:14px}
 
-.circuit-studio-card{width:248px;padding:10px 12px 11px;border-radius:10px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);box-shadow:0 12px 32px rgba(0,0,0,.38)}
-.circuit-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:3px;border-radius:7px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06)}
-.circuit-tab{padding:6px 8px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:9.5px;font-weight:700;letter-spacing:.1em;transition:background .18s,color .18s}
+.circuit-studio-card{width:286px;padding:10px 12px 11px;border-radius:10px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);box-shadow:0 12px 32px rgba(0,0,0,.38)}
+.circuit-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:3px;border-radius:7px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06)}
+.circuit-tab{padding:6px 4px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:8.5px;font-weight:700;letter-spacing:.07em;white-space:nowrap;transition:background .18s,color .18s}
 .circuit-tab:hover{color:var(--ink)}
 .circuit-tab.active{background:var(--accent);color:#fff;box-shadow:0 2px 10px rgba(229,76,56,.38)}
 .circuit-preview-body{margin-top:7px}
@@ -195,6 +195,11 @@ select{border:1px solid var(--line);background:#171c26;color:var(--ink);padding:
 .finish-pill:hover{color:#fff}
 .finish-pill.active{background:var(--accent-soft);color:#fff;box-shadow:inset 0 0 0 1px rgba(229,76,56,.8)}
 .paint-name-badge{font-size:10px;color:#e2e8f0;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.09);letter-spacing:.03em}
+.trim-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.trim-picker-btn{padding:3px 9px 3px 5px;gap:6px}
+.trim-dot{width:14px;height:14px;border-radius:50%;border:1.5px solid rgba(255,255,255,.65);background:#dc2626;box-shadow:inset 0 1px 2px rgba(255,255,255,.3),0 1px 4px rgba(0,0,0,.45);flex-shrink:0}
+.trim-reset-btn{padding:4px 8px;font-size:8.5px;letter-spacing:.08em}
+.trim-reset-btn:disabled{opacity:.36;cursor:default}
 
 .angle-row{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
 .cam-pill{padding:5px 9px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:5px;color:var(--muted);font-size:9.5px;font-weight:600;letter-spacing:.07em;transition:background .16s,border-color .16s,color .16s}
@@ -254,10 +259,18 @@ select{border:1px solid var(--line);background:#171c26;color:var(--ink);padding:
 .lap-row b{display:block;margin-top:5px;font-size:20px;letter-spacing:.02em;font-variant-numeric:tabular-nums;color:#fff}
 #cornerNameHud{margin-top:9px;font-size:10px;letter-spacing:.09em}
 #brakeAdviceHud{font-size:10px;margin-top:8px}
+.live-delta-hud{display:none;margin:6px auto 0;padding:3px 12px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.06em;font-variant-numeric:tabular-nums;width:fit-content;background:rgba(9,13,19,.82);border:1px solid rgba(255,255,255,.16)}
+.live-delta-hud.show{display:inline-block}
+.live-delta-hud.ahead{color:#4ade80;border-color:rgba(74,222,128,.55);background:rgba(10,28,20,.82)}
+.live-delta-hud.behind{color:#f87171;border-color:rgba(248,113,113,.55);background:rgba(32,12,16,.82)}
 .badges-row{display:flex;justify-content:center;gap:14px;margin-top:8px;font-size:8.5px;letter-spacing:.09em}
 #speedTrapBadge{display:none}
 #drsBadge{color:#c9cdd2}
 #drsBadge.active{color:#b8f5cb}
+#slipstreamBadge{display:none;color:#38bdf8;font-weight:800;letter-spacing:.1em;padding:2px 8px;border-radius:999px;background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.6)}
+#slipstreamBadge.active{display:inline-block}
+#rearViewBadge{display:none;color:#fde047;font-weight:800;letter-spacing:.1em;padding:2px 8px;border-radius:999px;background:rgba(250,204,21,.16);border:1px solid rgba(250,204,21,.55)}
+#rearViewBadge.active{display:inline-block}
 #weatherHudBadge{color:#93c5fd;font-weight:700}
 #weatherHudBadge:empty{display:none}
 .controls-help{display:none}
@@ -350,7 +363,7 @@ body[data-telemetry=true] #physicsTelemetry{display:block}
   .start-btn{width:100%;min-width:0}
   .showroom-top-bar{flex-direction:column;gap:8px}
   .studio-controls-panel{width:100%;align-items:flex-start;padding:8px 10px}
-  .paint-row{justify-content:flex-start}
+  .paint-row,.trim-row{justify-content:flex-start}
   .angle-row{align-items:flex-start}
   .orbit-hint,.paint-name-badge,.mode-description,.showroom-bars{display:none}
   .showroom-spec-bar{grid-template-columns:1fr;padding:11px 12px;gap:10px}

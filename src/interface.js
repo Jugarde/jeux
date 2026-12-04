@@ -1,5 +1,5 @@
 /* UI preferences, accessible settings, and graphics presets. */
-var uiPreferences = Object.assign({ quality: detectDefaultQuality(), volume: 55, telemetry: false, line: true, assists: true, adaptive: true }, readStoredObject('gt-interface-v2'));
+var uiPreferences = Object.assign({ quality: detectDefaultQuality(), volume: 55, telemetry: false, line: true, ghost: true, assists: true, adaptive: true }, readStoredObject('gt-interface-v2'));
 var settingsPausedSession = false;
 var settingsReturnFocus = null;
 function persistInterface() {
@@ -32,6 +32,8 @@ function syncInterfacePreferences() {
   document.getElementById('volumeSetting').value = uiPreferences.volume;
   document.getElementById('adaptiveSetting').checked = uiPreferences.adaptive !== false;
   document.getElementById('lineSetting').checked = showRacingLine;
+  const gEl = document.getElementById('ghostSetting');
+  if (gEl) gEl.checked = uiPreferences.ghost !== false;
   document.getElementById('telemetrySetting').checked = !!uiPreferences.telemetry;
   document.getElementById('assistSetting').checked = SIM.P.tc && SIM.P.abs && SIM.P.assist;
   document.body.dataset.telemetry = String(!!uiPreferences.telemetry);
@@ -64,6 +66,12 @@ document.getElementById('volumeSetting').addEventListener('input', event => {
 });
 document.getElementById('lineSetting').addEventListener('change', event => {
   showRacingLine=event.target.checked;uiPreferences.line=showRacingLine;persistInterface();
+});
+const ghostSettingEl = document.getElementById('ghostSetting');
+if (ghostSettingEl) ghostSettingEl.addEventListener('change', event => {
+  uiPreferences.ghost = event.target.checked;
+  persistInterface();
+  if (typeof syncGhostVisibility === 'function') syncGhostVisibility();
 });
 document.getElementById('assistSetting').addEventListener('change', event => {
   SIM.P.tc=SIM.P.abs=SIM.P.assist=event.target.checked;uiPreferences.assists=event.target.checked;persistInterface();
