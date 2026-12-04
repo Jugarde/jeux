@@ -713,9 +713,14 @@ function createPorscheWheelGroups(parts = porscheWheelParts) {
   return parts.map(function (p) {
     const w = new THREE.Group(), spin = new THREE.Group();
     w.position.copy(p.c); w.add(spin); w.userData.spinGroup = spin;
-    const mk = function (e) { const m = new THREE.Mesh(e.geo, e.mat); m.castShadow = true; m.receiveShadow = true; return m; };
-    p.spin.forEach(function (e) { spin.add(mk(e)); });
-    p.stat.forEach(function (e) { w.add(mk(e)); });
+    const mk = function (e, role) {
+      const m = new THREE.Mesh(e.geo, e.mat);
+      m.castShadow = true; m.receiveShadow = true;
+      m.userData.wheelRole = role;
+      return m;
+    };
+    p.spin.forEach(function (e) { spin.add(mk(e, 'spin')); });
+    p.stat.forEach(function (e) { w.add(mk(e, 'caliper')); });
     return w;
   });
 }
@@ -1218,7 +1223,7 @@ const ECONOMY_STORAGE_KEY = 'paul-ricard-gt-economy-v2';
 const STARTING_MONEY = 15000;
 const UPGRADE_MAX_LEVEL = 10;
 const UPGRADE_COSTS = [2500, 4000, 6000, 8500, 11500, 15000, 19500, 25000, 32000, 42000];
-const RACE_BASE_PRIZES = [18000, 13000, 9500, 7000, 5000, 3500];
+const RACE_BASE_PRIZES = [28000, 21000, 16000, 12000, 9000, 6500];
 const UPGRADE_KEYS = ['engine', 'brakes', 'turbo', 'tires', 'chassis'];
 const UPGRADE_CATALOG = [
   { key: 'engine',  label: 'MOTEUR',     icon: '⚙', desc: 'Puissance, vitesse max & régime rupteur' },
@@ -2901,38 +2906,47 @@ const MAGNY_COURS_CONTROL_POINTS = [
   new THREE.Vector3( -54, 0,  312)
 ];
 
-// Tracé fidèle du Circuit du Mans — Bugatti (4,19 km · 11 virages, sens horaire) :
-// Stands -> Courbe Dunlop -> Chicane & Passerelle Dunlop -> La Chapelle -> Musée ->
-// Garage Vert -> Chemin aux Bœufs (ligne droite + chicane) -> S Bleus -> Raccordement (Ford)
+// Tracé fidèle du Circuit du Mans — Bugatti (4,14 km · 11 virages, calqué sur le plan officiel) :
+// Stands -> 1 Courbe Dunlop -> 2-3 Chicane & Passerelle Dunlop -> 4 La Chapelle -> 5 Le Musée ->
+// 6 Garage Vert -> Ligne droite & 7-8 Chemin aux Bœufs -> 9-10 'S' du Garage Bleu -> 11 Raccordement
 const LE_MANS_CONTROL_POINTS = [
-  new THREE.Vector3(-382, 0,  276),
-  new THREE.Vector3(-382, 0,   64),
-  new THREE.Vector3(-382, 0, -148),
-  new THREE.Vector3(-366, 0, -329),
-  new THREE.Vector3(-270, 0, -445),
-  new THREE.Vector3(-148, 0, -482),
-  new THREE.Vector3( -64, 0, -541),
-  new THREE.Vector3(  58, 0, -488),
-  new THREE.Vector3( 233, 0, -451),
-  new THREE.Vector3( 392, 0, -376),
-  new THREE.Vector3( 456, 0, -249),
-  new THREE.Vector3( 329, 0, -154),
-  new THREE.Vector3( 175, 0,  -80),
-  new THREE.Vector3( 138, 0,   58),
-  new THREE.Vector3( 276, 0,  133),
-  new THREE.Vector3( 440, 0,  148),
-  new THREE.Vector3( 493, 0,  265),
-  new THREE.Vector3( 366, 0,  350),
-  new THREE.Vector3( 164, 0,  329),
-  new THREE.Vector3( -27, 0,  302),
-  new THREE.Vector3(-122, 0,  376),
-  new THREE.Vector3( -53, 0,  477),
-  new THREE.Vector3(-148, 0,  567),
-  new THREE.Vector3(-270, 0,  514),
-  new THREE.Vector3(-376, 0,  578),
-  new THREE.Vector3(-488, 0,  504),
-  new THREE.Vector3(-451, 0,  398),
-  new THREE.Vector3(-390, 0,  355)
+  new THREE.Vector3( 572, 0,   57),
+  new THREE.Vector3( 398, 0,  155),
+  new THREE.Vector3( 186, 0,  260),
+  new THREE.Vector3(   5, 0,  300),
+  new THREE.Vector3( -97, 0,  267),
+  new THREE.Vector3(-191, 0,  219),
+  new THREE.Vector3(-256, 0,  255),
+  new THREE.Vector3(-357, 0,  208),
+  new THREE.Vector3(-469, 0,  172),
+  new THREE.Vector3(-570, 0,  149),
+  new THREE.Vector3(-607, 0,   92),
+  new THREE.Vector3(-555, 0,   30),
+  new THREE.Vector3(-404, 0,   52),
+  new THREE.Vector3(-237, 0,  108),
+  new THREE.Vector3(-184, 0,   63),
+  new THREE.Vector3(-238, 0,  -17),
+  new THREE.Vector3(-349, 0,  -49),
+  new THREE.Vector3(-501, 0,  -68),
+  new THREE.Vector3(-632, 0,  -91),
+  new THREE.Vector3(-638, 0, -137),
+  new THREE.Vector3(-569, 0, -155),
+  new THREE.Vector3(-383, 0, -139),
+  new THREE.Vector3(-161, 0, -111),
+  new THREE.Vector3(  49, 0,  -89),
+  new THREE.Vector3(  99, 0, -102),
+  new THREE.Vector3( 124, 0, -152),
+  new THREE.Vector3( 238, 0, -187),
+  new THREE.Vector3( 404, 0, -229),
+  new THREE.Vector3( 456, 0, -229),
+  new THREE.Vector3( 482, 0, -192),
+  new THREE.Vector3( 477, 0, -118),
+  new THREE.Vector3( 507, 0,  -70),
+  new THREE.Vector3( 615, 0,  -85),
+  new THREE.Vector3( 704, 0, -105),
+  new THREE.Vector3( 728, 0,  -55),
+  new THREE.Vector3( 703, 0,  -22),
+  new THREE.Vector3( 649, 0,   13)
 ];
 
 const CIRCUITS = {
@@ -3063,9 +3077,9 @@ const CIRCUITS = {
   lemans: {
     id: 'lemans',
     title: 'LE MANS',
-    subtitle: 'CIRCUIT BUGATTI · SARTHE · 4,19 KM · 11 VIRAGES',
+    subtitle: 'CIRCUIT BUGATTI · SARTHE · 4,14 KM · 11 VIRAGES',
     minimapTitle: 'LE MANS — BUGATTI',
-    metaSpecs: '4,19 km · 11 virages · Sarthe',
+    metaSpecs: '4,14 km · 11 virages · Sarthe',
     weatherDayName: 'SOLEIL SARTHE',
     sectorNames: ['SECTEUR 1 (DUNLOP)', 'SECTEUR 2 (GARAGE VERT)', 'SECTEUR 3 (S BLEUS)'],
     controlPoints: LE_MANS_CONTROL_POINTS,
@@ -3085,38 +3099,39 @@ const CIRCUITS = {
       { innerRadius: 1460, crestRadius: 1860, outerRadius: 2340, baseHeight: 14, amplitude: 48, phase: 2.3, color: 0x456244, noiseScale: 0.010, noiseStrength: 0.40 },
       { innerRadius: 2260, crestRadius: 2820, outerRadius: 3440, baseHeight: 34, amplitude: 86, phase: 4.1, color: 0x566f77, noiseScale: 0.007, noiseStrength: 0.34 }
     ],
-    pit: { t: 0.048, side: 1, offset: 43 },
-    grandstand: { t: 0.050, side: -1, offset: 45 },
+    pit: { t: 0.044, side: 1, offset: 43 },
+    grandstand: { t: 0.048, side: -1, offset: 45 },
     miniGrandstands: [
-      { t: 0.175, side: -1, offset: 48 },
-      { t: 0.390, side: -1, offset: 48 },
-      { t: 0.870, side: -1, offset: 48 }
+      { t: 0.150, side: -1, offset: 48 },
+      { t: 0.320, side: -1, offset: 48 },
+      { t: 0.855, side: -1, offset: 48 }
     ],
     signs: [
       ['24H LE MANS', 'CIRCUIT BUGATTI · SARTHE', '#0042a6'],
       ['DUNLOP', 'PASSERELLE · LE MANS', '#eab308'],
       ['ACO · STANDS', 'ENDURANCE GT', '#c52d36']
     ],
-    heavyBrakingT: [0.205, 0.375, 0.600, 0.765, 0.930],
-    aiBoP: { grip: 1.78, power: 1.10, topCap: 1.00 },
-    drsZones: [{ start: 0.655, end: 0.750 }, { start: 0.985, end: 1.0 }, { start: 0.0, end: 0.115 }],
-    speedTrapT: 0.735,
+    heavyBrakingT: [0.195, 0.312, 0.425, 0.558, 0.742, 0.942],
+    aiBoP: { grip: 2.12, power: 1.10, topCap: 1.00 },
+    drsZones: [{ start: 0.600, end: 0.725 }, { start: 0.985, end: 1.0 }, { start: 0.0, end: 0.125 }],
+    speedTrapT: 0.720,
     dunlopBridgeT: 0.242,
     cornerZones: [
       { tStart: 0.00,  tEnd: 0.125, num: '--', name: "LIGNE DROITE DES STANDS (DRS 2)", sector: 1 },
-      { tStart: 0.125, tEnd: 0.200, num: '01', name: "01 - COURBE DUNLOP (RAPIDE)", sector: 1 },
-      { tStart: 0.200, tEnd: 0.245, num: '02', name: "02 - CHICANE DUNLOP (ENTRÉE)", sector: 1 },
-      { tStart: 0.245, tEnd: 0.305, num: '03', name: "03 - PASSERELLE DUNLOP (DESCENTE)", sector: 1 },
-      { tStart: 0.305, tEnd: 0.365, num: '--', name: "DESCENTE VERS LA CHAPELLE", sector: 1 },
-      { tStart: 0.365, tEnd: 0.440, num: '04', name: "04 - VIRAGE DE LA CHAPELLE (FREINAGE FORT)", sector: 2 },
-      { tStart: 0.440, tEnd: 0.545, num: '05', name: "05 - VIRAGE DU MUSÉE (GAUCHE LONG)", sector: 2 },
-      { tStart: 0.545, tEnd: 0.655, num: '06', name: "06 - VIRAGE DU GARAGE VERT", sector: 2 },
-      { tStart: 0.655, tEnd: 0.755, num: '--', name: "LIGNE DROITE DU CHEMIN AUX BŒUFS (DRS 1)", sector: 2 },
-      { tStart: 0.755, tEnd: 0.825, num: '07', name: "07 - CHICANE DU CHEMIN AUX BŒUFS", sector: 3 },
-      { tStart: 0.825, tEnd: 0.875, num: '08', name: "08 - S BLEUS (ENTRÉE)", sector: 3 },
-      { tStart: 0.875, tEnd: 0.915, num: '09', name: "09 - S BLEUS (SORTIE)", sector: 3 },
-      { tStart: 0.915, tEnd: 0.960, num: '10', name: "10 - CHICANE DU RACCORDEMENT (FORD)", sector: 3 },
-      { tStart: 0.960, tEnd: 1.000, num: '11', name: "11 - SORTIE RACCORDEMENT -> STANDS", sector: 3 }
+      { tStart: 0.125, tEnd: 0.185, num: '01', name: "01 - COURBE DUNLOP (RAPIDE)", sector: 1 },
+      { tStart: 0.185, tEnd: 0.215, num: '02', name: "02 - CHICANE DUNLOP (ENTRÉE)", sector: 1 },
+      { tStart: 0.215, tEnd: 0.255, num: '03', name: "03 - CHICANE & PASSERELLE DUNLOP", sector: 1 },
+      { tStart: 0.255, tEnd: 0.295, num: '--', name: "DESCENTE VERS LA CHAPELLE", sector: 1 },
+      { tStart: 0.295, tEnd: 0.360, num: '04', name: "04 - LA CHAPELLE (FREINAGE FORT)", sector: 1 },
+      { tStart: 0.360, tEnd: 0.470, num: '05', name: "05 - LE MUSÉE (ÉPINGLE GAUCHE)", sector: 2 },
+      { tStart: 0.470, tEnd: 0.595, num: '06', name: "06 - GARAGE VERT (FREINAGE FORT)", sector: 2 },
+      { tStart: 0.595, tEnd: 0.730, num: '--', name: "LIGNE DROITE -> CHEMIN AUX BŒUFS (DRS 1)", sector: 2 },
+      { tStart: 0.730, tEnd: 0.760, num: '07', name: "07 - CHEMIN AUX BŒUFS (GAUCHE)", sector: 3 },
+      { tStart: 0.760, tEnd: 0.795, num: '08', name: "08 - CHEMIN AUX BŒUFS (DROITE)", sector: 3 },
+      { tStart: 0.795, tEnd: 0.875, num: '09', name: "09 - 'S' DU GARAGE BLEU (ENTRÉE)", sector: 3 },
+      { tStart: 0.875, tEnd: 0.920, num: '10', name: "10 - 'S' DU GARAGE BLEU (SORTIE)", sector: 3 },
+      { tStart: 0.920, tEnd: 0.985, num: '11', name: "11 - RACCORDEMENT (CHICANE FORD)", sector: 3 },
+      { tStart: 0.985, tEnd: 1.000, num: '--', name: "SORTIE RACCORDEMENT -> STANDS", sector: 3 }
     ]
   }
 };
@@ -4882,15 +4897,23 @@ function applyVehicleMaterialColor(m, paint, trim) {
   }
   if (m.userData.isCarWheelPaint) {
     if (trim.hasCustomWheel) {
-      if (m.userData.origMap && m.map) m.map = null;
+      if (m.map) m.map = null;
+      if (m.emissiveMap) m.emissiveMap = null;
+      if (m.metalnessMap) m.metalnessMap = null;
+      if (m.roughnessMap) m.roughnessMap = null;
+      if (m.emissive) m.emissive.setHex(0x000000);
       if (m.userData.isProceduralPaint) m.color.setHex(trim.wheelHex);
       else m.color.setHex(trim.wheelHex).convertSRGBToLinear();
-      m.metalness = 0.78;
-      m.roughness = 0.22;
+      m.metalness = 0.72;
+      m.roughness = 0.24;
     } else if (m.userData.isProceduralPaint) {
       m.color.setHex(trim.wheelHex);
     } else {
       if ('origMap' in m.userData) m.map = m.userData.origMap;
+      if ('origEmissiveMap' in m.userData) m.emissiveMap = m.userData.origEmissiveMap;
+      if ('origEmissiveHex' in m.userData && m.emissive) m.emissive.setHex(m.userData.origEmissiveHex);
+      if ('origMetalnessMap' in m.userData) m.metalnessMap = m.userData.origMetalnessMap;
+      if ('origRoughnessMap' in m.userData) m.roughnessMap = m.userData.origRoughnessMap;
       if (m.userData.isM4FactoryRim) {
         m.color.setHex(0x181d26).convertSRGBToLinear();
         m.metalness = 0.72;
@@ -4906,15 +4929,23 @@ function applyVehicleMaterialColor(m, paint, trim) {
   }
   if (m.userData.isCarCaliperPaint) {
     if (trim.hasCustomCaliper) {
-      if (m.userData.origMap && m.map) m.map = null;
+      if (m.map) m.map = null;
+      if (m.emissiveMap) m.emissiveMap = null;
+      if (m.metalnessMap) m.metalnessMap = null;
+      if (m.roughnessMap) m.roughnessMap = null;
+      if (m.emissive) m.emissive.setHex(0x000000);
       if (m.userData.isProceduralPaint) m.color.setHex(trim.caliperHex);
       else m.color.setHex(trim.caliperHex).convertSRGBToLinear();
-      m.metalness = 0.48;
+      m.metalness = 0.52;
       m.roughness = 0.24;
     } else if (m.userData.isProceduralPaint) {
       m.color.setHex(trim.caliperHex);
     } else {
       if ('origMap' in m.userData) m.map = m.userData.origMap;
+      if ('origEmissiveMap' in m.userData) m.emissiveMap = m.userData.origEmissiveMap;
+      if ('origEmissiveHex' in m.userData && m.emissive) m.emissive.setHex(m.userData.origEmissiveHex);
+      if ('origMetalnessMap' in m.userData) m.metalnessMap = m.userData.origMetalnessMap;
+      if ('origRoughnessMap' in m.userData) m.roughnessMap = m.userData.origRoughnessMap;
       if ('origColorHex' in m.userData) m.color.setHex(m.userData.origColorHex);
       if ('origMetalness' in m.userData) m.metalness = m.userData.origMetalness;
       if ('origRoughness' in m.userData) m.roughness = m.userData.origRoughness;
@@ -4924,7 +4955,11 @@ function applyVehicleMaterialColor(m, paint, trim) {
   }
   if (m.userData.isCarAccentPaint) {
     if (trim.hasCustomAccent) {
-      if (m.userData.origMap && m.map) m.map = null;
+      if (m.map) m.map = null;
+      if (m.emissiveMap) m.emissiveMap = null;
+      if (m.metalnessMap) m.metalnessMap = null;
+      if (m.roughnessMap) m.roughnessMap = null;
+      if (m.emissive) m.emissive.setHex(0x000000);
       if (m.userData.isProceduralPaint) m.color.setHex(trim.accentHex);
       else m.color.setHex(trim.accentHex).convertSRGBToLinear();
       m.roughness = 0.24;
@@ -4933,6 +4968,10 @@ function applyVehicleMaterialColor(m, paint, trim) {
       m.color.setHex(trim.accentHex);
     } else {
       if ('origMap' in m.userData) m.map = m.userData.origMap;
+      if ('origEmissiveMap' in m.userData) m.emissiveMap = m.userData.origEmissiveMap;
+      if ('origEmissiveHex' in m.userData && m.emissive) m.emissive.setHex(m.userData.origEmissiveHex);
+      if ('origMetalnessMap' in m.userData) m.metalnessMap = m.userData.origMetalnessMap;
+      if ('origRoughnessMap' in m.userData) m.roughnessMap = m.userData.origRoughnessMap;
       if ('origColorHex' in m.userData) m.color.setHex(m.userData.origColorHex);
       if ('origMetalness' in m.userData) m.metalness = m.userData.origMetalness;
       if ('origRoughness' in m.userData) m.roughness = m.userData.origRoughness;
@@ -4958,8 +4997,17 @@ function prepareVehicleMaterials(root, car, shared, isPlayer) {
   root.traverse(o => {
     if (!o.isMesh) return;
     o.userData.sharedGeometry = !!shared;
+    const isWheelCaliperMesh = !!(o.userData && o.userData.wheelRole === 'caliper');
     const convert = m => {
-      if (clones.has(m)) return clones.get(m);
+      const mName = m.name || '';
+      const caliperRole = car.id === 'gt3rs'
+        ? (/^(Paint2Mtl|Caliper)/i.test(mName) || isWheelCaliperMesh)
+        : car.id === 'gtr'
+        ? (isWheelCaliperMesh || /caliper/i.test(mName))
+        : (/^Material_773$/i.test(mName) || isWheelCaliperMesh);
+      // Clé de clone dédiée aux étriers statiques pour ne jamais teinter le châssis si le matériau (ex. nismo_gtr_misc) est partagé
+      const cloneKey = caliperRole ? (m.uuid + ':caliper') : m;
+      if (clones.has(cloneKey)) return clones.get(cloneKey);
       let n = m.clone();
       if (m.isGLTFSpecularGlossinessMaterial) {
         n = new THREE.MeshPhysicalMaterial({
@@ -4968,18 +5016,21 @@ function prepareVehicleMaterials(root, car, shared, isPlayer) {
           transparent: m.transparent, opacity: m.opacity, roughness: 0.4, metalness: 0.15
         });
       }
-      const mName = m.name || '';
-      const body = car.id === 'gt3rs' ? /^Paint[12]1Mtl$/i.test(mName) : car.id === 'gtr' ? mName === 'nismo_gtr_paint' : /^Material_692$/i.test(mName);
-      const wheel = car.id === 'gt3rs' ? /^(Paint1Mtl|Wheel01)/i.test(mName) : car.id === 'gtr' ? mName === 'nismo_gtr_rim' : /^Material_753$/i.test(mName);
-      const caliper = car.id === 'gt3rs' ? /^(Paint2Mtl|Caliper)/i.test(mName) : car.id === 'gtr' ? /caliper/i.test(mName) : /^Material_773$/i.test(mName);
-      const accent = car.id === 'gt3rs'
-        ? /^(PatternColor1Mtl|Secondary1Mtl|Rollcage[12]Mtl|Springtop1Mtl)$/i.test(mName)
+      const body = !caliperRole && (car.id === 'gt3rs' ? /^Paint[12]1Mtl$/i.test(mName) : car.id === 'gtr' ? mName === 'nismo_gtr_paint' : /^Material_692$/i.test(mName));
+      const wheel = !caliperRole && (car.id === 'gt3rs' ? /^Paint1Mtl$/i.test(mName) : car.id === 'gtr' ? mName === 'nismo_gtr_rim' : /^Material_753$/i.test(mName));
+      const caliper = caliperRole;
+      const accent = !caliperRole && !wheel && (car.id === 'gt3rs'
+        ? /^(PatternColor1Mtl|Secondary1Mtl|Rollcage[12]Mtl|Springtop1Mtl|Grille60011Mtl)$/i.test(mName)
         : car.id === 'gtr'
         ? /^(nismo_gtr_paint_red|generic_alcantara_red|generic_leather_red)$/i.test(mName)
-        : /^Material_805$/i.test(mName);
+        : /^Material_805$/i.test(mName));
       const isM4FactoryRim = car.id === 'm4' && /^Material_753$/i.test(mName);
       const origColorHex = n.color ? n.color.getHex() : 0xffffff;
       const origMap = n.map || null;
+      const origEmissiveMap = n.emissiveMap || null;
+      const origEmissiveHex = n.emissive ? n.emissive.getHex() : 0x000000;
+      const origMetalnessMap = n.metalnessMap || null;
+      const origRoughnessMap = n.roughnessMap || null;
       const origRoughness = n.roughness;
       const origMetalness = n.metalness;
       if (/tire|tread|^Material_75[12]$/i.test(mName)) { n.roughness = 0.9; n.metalness = 0; }
@@ -4993,11 +5044,15 @@ function prepareVehicleMaterials(root, car, shared, isPlayer) {
         isM4FactoryRim,
         origColorHex,
         origMap,
+        origEmissiveMap,
+        origEmissiveHex,
+        origMetalnessMap,
+        origRoughnessMap,
         origRoughness,
         origMetalness
       });
       if (body || wheel || caliper || accent) applyVehicleMaterialColor(n, paint, trim);
-      clones.set(m, n);
+      clones.set(cloneKey, n);
       return n;
     };
     o.material = Array.isArray(o.material) ? o.material.map(convert) : convert(o.material);
@@ -5804,7 +5859,7 @@ function drawPaulRicardMinimap(playerT) {
   mCtx.strokeStyle = '#ef4444';
   mCtx.lineWidth = 2;
   mCtx.stroke();
-  if (selectedGameMode === 'practice' && typeof GhostSystem !== 'undefined' && GhostSystem.activePose && GhostSystem.isVisible()) {
+  if (selectedGameMode === 'practice' && GhostSystem && GhostSystem.activePose && GhostSystem.isVisible()) {
     const gPt = worldToMinimap(GhostSystem.activePose.x, GhostSystem.activePose.z);
     mCtx.beginPath();
     mCtx.fillStyle = 'rgba(56, 189, 248, 0.88)';
@@ -6553,7 +6608,7 @@ window.openGarage = function() {
   document.getElementById('sessionOverlay').style.display = 'none';
   document.getElementById('raceCountdown').style.display = 'none';
   clearRaceOpponents();
-  if (typeof GhostSystem !== 'undefined') GhostSystem.hide();
+  if (GhostSystem) GhostSystem.hide();
   showroomPodiumGroup.visible = true;
   trackWorldGroup.visible = false;
   racingLineGroup.visible = false;
@@ -6622,7 +6677,7 @@ window.startGame = function() {
   state.maxSpeedReached = 0;
   state.speedTrapRecord = 0;
   if (selectedGameMode === 'race') createRaceOpponents();
-  if (typeof GhostSystem !== 'undefined') GhostSystem.startSession(activeCircuitId, currentCar.id);
+  if (GhostSystem) GhostSystem.startSession(activeCircuitId, currentCar.id);
 
   // Positionner immédiatement la caméra derrière la voiture au départ
   const startSamp = getTrackSampleAtT(state.trackT);
@@ -6653,7 +6708,7 @@ window.startGame = function() {
 function resetCarOnTrack() {
   if(isPaused || isFinished || countdownStartedAt) return;
   state.lapValid=false;lapTracker.invalidate();
-  document.getElementById('raceNotice').textContent='Tour non homologué · voiture replacée';
+  document.getElementById('raceNotice').textContent='Voiture replacée · chrono non record (prime de tour conservée)';
   SIM.P.on = false;
   state.lateralOffset = 0.0;
   state.headingOffset = 0.0;
@@ -7283,7 +7338,7 @@ const SpeedFX = (function () {
 })();
 
 // Voiture Fantôme (Ghost Car) + Delta temps en direct en mode Entraînement
-const GhostSystem = (function () {
+var GhostSystem = (function () {
   const cache = {};
   let ghostGroup = null;
   let ghostMeshCarId = null;
@@ -7690,7 +7745,7 @@ function animate(now) {
     const rawPrevT = state.trackT;
     SIM.frame(dt, steerInput, throttle, brake, state.drsActive);
     const SP = SIM.P;
-    if(SP.sf.every(surface=>surface!==0)&&state.lapValid){state.lapValid=false;lapTracker.invalidate();document.getElementById('raceNotice').textContent='Limites de piste · tour non homologué';}
+    if(SP.sf.every(surface=>surface!==0)&&state.lapValid){state.lapValid=false;lapTracker.invalidate();document.getElementById('raceNotice').textContent='Limites de piste · chrono non record (prime de tour conservée)';}
     state.trackT = SP.t; state.lateralOffset = SP.d; state.steerAngle = SP.delta; state.yawRate = SP.r;
     state.speedMs = Math.max(0, SP.u); state.speedKmh = state.speedMs * 3.6;
     if (state.speedKmh > state.maxSpeedReached) state.maxSpeedReached = state.speedKmh;
@@ -7726,13 +7781,14 @@ function animate(now) {
       }
       GhostSystem.commitLap(activeCircuitId, currentCar.id, elapsedLapSec, isCleanLap, isNewRecord);
       const isFinalRaceLap = selectedGameMode === 'race' && state.lap >= selectedRaceLaps;
-      const baseLapGain = selectedGameMode === 'race' ? (isCleanLap ? 1500 : 500) : (isCleanLap ? 2500 : 1000);
-      const recordGain = isNewRecord ? 5000 : 0;
-      const lapGain = baseLapGain + recordGain;
+      const baseLapGain = selectedGameMode === 'race' ? 6500 : 8000;
+      const cleanBonus = isCleanLap ? (selectedGameMode === 'race' ? 1500 : 2000) : 0;
+      const recordGain = isNewRecord ? 10000 : 0;
+      const lapGain = baseLapGain + cleanBonus + recordGain;
       if (selectedGameMode === 'race') state.raceLapEarnings = (state.raceLapEarnings || 0) + lapGain;
       const reasonTxt = isNewRecord
         ? 'Tour validé + Nouveau record !'
-        : (isCleanLap ? 'Tour propre validé' : 'Tour complété');
+        : (isCleanLap ? 'Tour propre validé' : 'Tour complété (prime complète !)');
       awardMoney(lapGain, reasonTxt, isFinalRaceLap);
       if (isFinalRaceLap) {
         finishRace(now);
