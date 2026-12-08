@@ -2297,53 +2297,113 @@ function createPaulRicardTrackTexture() {
   c.width = 2048; c.height = 1024;
   const ctx = c.getContext('2d');
 
-  ctx.fillStyle = '#1a1e26';
+  ctx.fillStyle = '#181c24';
   ctx.fillRect(0, 0, 2048, 1024);
 
+  // Enrobé HTTT + dégagements abrasifs Tungsten (Blue Zone & Red Zone) à micro-grain minéral
   const imgData = ctx.getImageData(0, 0, 2048, 1024);
   const data = imgData.data;
-  for (let i = 0; i < data.length; i += 4) {
-    const grain = (nextNoise() - 0.5) * 22;
-    data[i]   = Math.max(14, Math.min(60, 26 + grain));
-    data[i+1] = Math.max(16, Math.min(64, 30 + grain));
-    data[i+2] = Math.max(20, Math.min(72, 38 + grain));
+  for (let y = 0; y < 1024; y++) {
+    for (let x = 0; x < 2048; x++) {
+      const i = (y * 2048 + x) * 4;
+      const n = nextNoise();
+      const n2 = ((x * 73 + y * 37) & 15) / 15 - 0.5;
+      const dEdge = Math.min(x, 2047 - x);
+      const isRunoff = dEdge < 386;
+      const grain = (n - 0.5) * (isRunoff ? 26 : 21) + n2 * 5;
+      const baseR = isRunoff ? 32 : 25;
+      const baseG = isRunoff ? 36 : 29;
+      const baseB = isRunoff ? 44 : 36;
+      data[i]     = Math.max(12, Math.min(76, baseR + grain));
+      data[i + 1] = Math.max(14, Math.min(80, baseG + grain));
+      data[i + 2] = Math.max(18, Math.min(88, baseB + grain));
+    }
   }
   ctx.putImageData(imgData, 0, 0);
 
-  // Traces de gomme longitudinales très discrètes : elles donnent de la profondeur
-  // à l'asphalte sans créer de motifs répétitifs trop visibles à vitesse élevée.
+  // Bandes abrasives officielles Paul Ricard : Blue Zone (#0072ce) + Red Zone (#dc1f2e) + filets blancs
+  const paintRunoffStripes = (xStart, xEnd, colorMain, colorEdge, stripeW, gapW) => {
+    for (let s = xStart; s + stripeW <= xEnd; s += stripeW + gapW) {
+      ctx.fillStyle = colorMain;
+      ctx.fillRect(s, 0, stripeW, 1024);
+      ctx.fillRect(2048 - s - stripeW, 0, stripeW, 1024);
+      ctx.fillStyle = colorEdge;
+      ctx.fillRect(s, 0, 2, 1024);
+      ctx.fillRect(s + stripeW - 2, 0, 2, 1024);
+      ctx.fillRect(2048 - s - stripeW, 0, 2, 1024);
+      ctx.fillRect(2048 - s - 2, 0, 2, 1024);
+    }
+  };
+  // Tapis vert Astroturf derrière les vibreurs (364..386)
+  ctx.fillStyle = '#1b5e36';
+  ctx.fillRect(362, 0, 24, 1024);
+  ctx.fillRect(2048 - 386, 0, 24, 1024);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(358, 0, 4, 1024);
+  ctx.fillRect(2048 - 362, 0, 4, 1024);
+
+  // Blue Zone (176..354) : bandes bleues électriques HTTT
+  ctx.globalAlpha = 0.90;
+  paintRunoffStripes(180, 352, '#0072ce', '#dbeafe', 22, 11);
+  // Ligne blanche de séparation Blue Zone / Red Zone
+  ctx.globalAlpha = 0.95;
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(168, 0, 7, 1024);
+  ctx.fillRect(2048 - 175, 0, 7, 1024);
+  // Red Zone extérieure haute friction (16..164) : bandes rouges intenses Tungsten
+  ctx.globalAlpha = 0.91;
+  paintRunoffStripes(16, 162, '#dc1f2e', '#fee2e2', 22, 10);
+  ctx.globalAlpha = 1.0;
+
+  // Légères traces de pneus noires obliques sur les dégagements + grain d'usure
   ctx.save();
-  ctx.globalCompositeOperation = 'multiply';
-  for (let lane = 0; lane < 4; lane++) {
-    const x = 690 + lane * 220 + (lane % 2) * 34;
-    const rubber = ctx.createLinearGradient(x - 46, 0, x + 46, 0);
-    rubber.addColorStop(0, 'rgba(12,14,18,0)');
-    rubber.addColorStop(0.28, 'rgba(12,14,18,0.12)');
-    rubber.addColorStop(0.5, 'rgba(9,11,15,0.20)');
-    rubber.addColorStop(0.72, 'rgba(12,14,18,0.12)');
-    rubber.addColorStop(1, 'rgba(12,14,18,0)');
-    ctx.fillStyle = rubber;
-    ctx.fillRect(x - 46, 0, 92, 1024);
-  }
-  ctx.globalCompositeOperation = 'source-over';
-  // Joints de réparation et variations d'enrobé, espacés et peu contrastés.
-  for (let y = 96; y < 1024; y += 173) {
-    ctx.fillStyle = 'rgba(5,8,12,0.10)';
-    ctx.fillRect(470, y, 1110, 2);
-    ctx.fillStyle = 'rgba(190,195,198,0.025)';
-    ctx.fillRect(470, y + 2, 1110, 1);
+  ctx.strokeStyle = 'rgba(10,12,16,0.16)';
+  ctx.lineWidth = 5;
+  for (let k = 0; k < 10; k++) {
+    const y0 = (k * 103) % 1024;
+    ctx.beginPath(); ctx.moveTo(40, y0); ctx.lineTo(370, (y0 + 180) % 1024); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(2008, (y0 + 60) % 1024); ctx.lineTo(1678, (y0 + 240) % 1024); ctx.stroke();
   }
   ctx.restore();
 
-  const grooveGrad = ctx.createLinearGradient(500, 0, 1548, 0);
+  // Traces de gomme longitudinales réalistes + dépôts de gomme hors trajectoire
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  for (let lane = 0; lane < 4; lane++) {
+    const x = 685 + lane * 222 + (lane % 2) * 32;
+    const rubber = ctx.createLinearGradient(x - 58, 0, x + 58, 0);
+    rubber.addColorStop(0, 'rgba(10,12,16,0)');
+    rubber.addColorStop(0.26, 'rgba(10,12,16,0.15)');
+    rubber.addColorStop(0.5, 'rgba(7,9,13,0.27)');
+    rubber.addColorStop(0.74, 'rgba(10,12,16,0.15)');
+    rubber.addColorStop(1, 'rgba(10,12,16,0)');
+    ctx.fillStyle = rubber;
+    ctx.fillRect(x - 58, 0, 116, 1024);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // Raccords longitudinaux de finisseur d'enrobé + joints transversaux espacés
+  [790, 1024, 1258].forEach(jx => {
+    ctx.fillStyle = 'rgba(8,10,14,0.14)';
+    ctx.fillRect(jx, 0, 3, 1024);
+  });
+  for (let y = 96; y < 1024; y += 173) {
+    ctx.fillStyle = 'rgba(5,8,12,0.12)';
+    ctx.fillRect(462, y, 1124, 2);
+    ctx.fillStyle = 'rgba(198,205,214,0.03)';
+    ctx.fillRect(462, y + 2, 1124, 1);
+  }
+  ctx.restore();
+
+  const grooveGrad = ctx.createLinearGradient(490, 0, 1558, 0);
   grooveGrad.addColorStop(0.0, 'rgba(0,0,0,0)');
-  grooveGrad.addColorStop(0.25, 'rgba(8,10,15,0.42)');
-  grooveGrad.addColorStop(0.5, 'rgba(15,18,24,0.18)');
-  grooveGrad.addColorStop(0.75, 'rgba(8,10,15,0.42)');
+  grooveGrad.addColorStop(0.24, 'rgba(7,9,14,0.44)');
+  grooveGrad.addColorStop(0.5, 'rgba(16,20,26,0.15)');
+  grooveGrad.addColorStop(0.76, 'rgba(7,9,14,0.44)');
   grooveGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
   ctx.fillStyle = grooveGrad;
-  ctx.fillRect(500, 0, 1048, 1024);
+  ctx.fillRect(490, 0, 1068, 1024);
 
+  // Lignes blanches FIA de bord de piste avec léger patinage de gomme
   ctx.fillStyle = '#f8fafc';
   ctx.fillRect(446, 0, 14, 1024);
   ctx.fillRect(1588, 0, 14, 1024);
@@ -2352,25 +2412,9 @@ function createPaulRicardTrackTexture() {
     ctx.fillStyle = '#dc2626';
     ctx.fillRect(386, y, 60, 64);
     ctx.fillRect(1602, y, 60, 64);
-
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(386, y + 64, 60, 64);
     ctx.fillRect(1602, y + 64, 60, 64);
-  }
-
-  ctx.fillStyle = '#0284c7';
-  for (let s = 180; s < 370; s += 34) {
-    ctx.fillRect(s, 0, 20, 1024);
-    ctx.fillRect(2048 - s - 20, 0, 20, 1024);
-  }
-  ctx.fillStyle = '#f8fafc';
-  ctx.fillRect(172, 0, 5, 1024);
-  ctx.fillRect(2048 - 177, 0, 5, 1024);
-
-  ctx.fillStyle = '#dc2626';
-  for (let s = 20; s < 165; s += 32) {
-    ctx.fillRect(s, 0, 20, 1024);
-    ctx.fillRect(2048 - s - 20, 0, 20, 1024);
   }
 
   const tex = createColorTexture(c);
@@ -2395,8 +2439,7 @@ function createMagnyCoursTrackTexture() {
   c.width = 2048; c.height = 1024;
   const ctx = c.getContext('2d');
 
-  // Enrobé Grand Prix de Nevers Magny-Cours : asphalte noir-anthracite ultra lisse
-  ctx.fillStyle = '#1b1f26';
+  ctx.fillStyle = '#1a1e25';
   ctx.fillRect(0, 0, 2048, 1024);
 
   const imgData = ctx.getImageData(0, 0, 2048, 1024);
@@ -2405,66 +2448,75 @@ function createMagnyCoursTrackTexture() {
     for (let x = 0; x < 2048; x++) {
       const i = (y * 2048 + x) * 4;
       const n = nextNoise();
-      if (x < 306 || x > 1742) {
-        // Bacs à graviers ocre-gris ratissés caractéristiques de Magny-Cours
-        const rake = Math.sin(x * 0.32) * 8;
-        const g = (n - 0.5) * 34 + rake;
-        data[i]   = Math.max(92, Math.min(182, 138 + g));
-        data[i+1] = Math.max(84, Math.min(170, 128 + g));
-        data[i+2] = Math.max(70, Math.min(148, 108 + g));
+      if (x < 292 || x > 1756) {
+        // Bacs à graviers ocre-doré ratissés de Magny-Cours (sillons profonds + cailloux)
+        const rake = Math.sin(x * 0.36 + Math.sin(y * 0.018) * 1.4) * 11;
+        const pebble = (n - 0.5) * 38 + rake;
+        data[i]     = Math.max(88, Math.min(196, 146 + pebble));
+        data[i + 1] = Math.max(78, Math.min(182, 132 + pebble));
+        data[i + 2] = Math.max(62, Math.min(154, 106 + pebble));
+      } else if (x < 366 || x > 1682) {
+        // Pelouse bourguignonne tondue en bandes entre l'astroturf et les graviers
+        const mow = ((Math.floor(x / 18) % 2) === 0 ? 6 : -5);
+        const g = (n - 0.5) * 26 + mow;
+        data[i]     = Math.max(34, Math.min(104, 62 + g));
+        data[i + 1] = Math.max(64, Math.min(144, 102 + g));
+        data[i + 2] = Math.max(26, Math.min(82, 45 + g));
       } else if (x < 386 || x > 1662) {
-        // Bande d'herbe bourguignonne entre les vibreurs et les graviers
-        const g = (n - 0.5) * 26;
-        data[i]   = Math.max(40, Math.min(106, 68 + g));
-        data[i+1] = Math.max(66, Math.min(138, 102 + g));
-        data[i+2] = Math.max(30, Math.min(82, 50 + g));
+        // Bande d'Astroturf vert foncé FIA juste derrière les vibreurs
+        const g = (n - 0.5) * 14;
+        data[i]     = Math.max(18, Math.min(54, 29 + g));
+        data[i + 1] = Math.max(62, Math.min(112, 86 + g));
+        data[i + 2] = Math.max(30, Math.min(68, 46 + g));
       } else {
-        // Asphalte piste fine + grain minéral
-        const grain = (n - 0.5) * 20;
-        data[i]   = Math.max(16, Math.min(58, 28 + grain));
-        data[i+1] = Math.max(18, Math.min(62, 31 + grain));
-        data[i+2] = Math.max(21, Math.min(68, 37 + grain));
+        // Enrobé Grand Prix de Nevers noir-anthracite à granulats clairs
+        const sparkle = n > 0.965 ? 18 : 0;
+        const grain = (n - 0.5) * 21 + sparkle;
+        data[i]     = Math.max(15, Math.min(68, 27 + grain));
+        data[i + 1] = Math.max(17, Math.min(72, 30 + grain));
+        data[i + 2] = Math.max(20, Math.min(78, 36 + grain));
       }
     }
   }
   ctx.putImageData(imgData, 0, 0);
 
-  // Traces de gomme sur la trajectoire + joints subtils
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
   for (let lane = 0; lane < 4; lane++) {
-    const x = 690 + lane * 220 + (lane % 2) * 34;
-    const rubber = ctx.createLinearGradient(x - 48, 0, x + 48, 0);
+    const x = 688 + lane * 220 + (lane % 2) * 34;
+    const rubber = ctx.createLinearGradient(x - 54, 0, x + 54, 0);
     rubber.addColorStop(0, 'rgba(10,12,16,0)');
-    rubber.addColorStop(0.3, 'rgba(10,12,16,0.14)');
-    rubber.addColorStop(0.5, 'rgba(8,10,14,0.22)');
-    rubber.addColorStop(0.7, 'rgba(10,12,16,0.14)');
+    rubber.addColorStop(0.28, 'rgba(10,12,16,0.16)');
+    rubber.addColorStop(0.5, 'rgba(7,9,13,0.26)');
+    rubber.addColorStop(0.72, 'rgba(10,12,16,0.16)');
     rubber.addColorStop(1, 'rgba(10,12,16,0)');
     ctx.fillStyle = rubber;
-    ctx.fillRect(x - 48, 0, 96, 1024);
+    ctx.fillRect(x - 54, 0, 108, 1024);
   }
   ctx.globalCompositeOperation = 'source-over';
+  [780, 1024, 1268].forEach(jx => {
+    ctx.fillStyle = 'rgba(6,8,12,0.15)';
+    ctx.fillRect(jx, 0, 3, 1024);
+  });
   for (let y = 110; y < 1024; y += 196) {
-    ctx.fillStyle = 'rgba(5,8,12,0.09)';
-    ctx.fillRect(464, y, 1120, 2);
+    ctx.fillStyle = 'rgba(5,8,12,0.12)';
+    ctx.fillRect(462, y, 1124, 2);
   }
   ctx.restore();
 
   const grooveGrad = ctx.createLinearGradient(500, 0, 1548, 0);
   grooveGrad.addColorStop(0.0, 'rgba(0,0,0,0)');
-  grooveGrad.addColorStop(0.25, 'rgba(8,10,15,0.38)');
+  grooveGrad.addColorStop(0.25, 'rgba(8,10,15,0.40)');
   grooveGrad.addColorStop(0.5, 'rgba(15,18,24,0.14)');
-  grooveGrad.addColorStop(0.75, 'rgba(8,10,15,0.38)');
+  grooveGrad.addColorStop(0.75, 'rgba(8,10,15,0.40)');
   grooveGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
   ctx.fillStyle = grooveGrad;
   ctx.fillRect(500, 0, 1048, 1024);
 
-  // Lignes blanches FIA de limite de piste
   ctx.fillStyle = '#f8fafc';
   ctx.fillRect(446, 0, 14, 1024);
   ctx.fillRect(1588, 0, 14, 1024);
 
-  // Vibreurs classiques rouge & blanc de Magny-Cours
   for (let y = 0; y < 1024; y += 128) {
     ctx.fillStyle = '#cf242b';
     ctx.fillRect(386, y, 60, 64);
@@ -2474,10 +2526,10 @@ function createMagnyCoursTrackTexture() {
     ctx.fillRect(1602, y + 64, 60, 64);
   }
 
-  // Bordure béton fine entre pelouse et graviers
-  ctx.fillStyle = 'rgba(218,214,202,0.55)';
-  ctx.fillRect(302, 0, 6, 1024);
-  ctx.fillRect(1740, 0, 6, 1024);
+  // Caniveau béton de drainage entre la pelouse et le bac à graviers
+  ctx.fillStyle = 'rgba(214,210,198,0.72)';
+  ctx.fillRect(288, 0, 8, 1024);
+  ctx.fillRect(1752, 0, 8, 1024);
 
   const tex = createColorTexture(c);
   tex.wrapS = THREE.ClampToEdgeWrapping;
@@ -2501,8 +2553,7 @@ function createLeMansTrackTexture() {
   c.width = 2048; c.height = 1024;
   const ctx = c.getContext('2d');
 
-  // Enrobé Endurance du Circuit Bugatti (Le Mans) : asphalte sombre haute adhérence
-  ctx.fillStyle = '#181d24';
+  ctx.fillStyle = '#171c23';
   ctx.fillRect(0, 0, 2048, 1024);
 
   const imgData = ctx.getImageData(0, 0, 2048, 1024);
@@ -2511,62 +2562,76 @@ function createLeMansTrackTexture() {
     for (let x = 0; x < 2048; x++) {
       const i = (y * 2048 + x) * 4;
       const n = nextNoise();
-      if (x < 306 || x > 1742) {
-        // Bacs à graviers sarthois clairs ratissés
-        const rake = Math.sin(x * 0.30) * 7;
-        const g = (n - 0.5) * 32 + rake;
-        data[i]   = Math.max(100, Math.min(194, 150 + g));
-        data[i+1] = Math.max(92, Math.min(182, 138 + g));
-        data[i+2] = Math.max(76, Math.min(158, 114 + g));
+      if (x < 288 || x > 1760) {
+        // Bacs à graviers clairs de la Sarthe (sable & silex blond du Mans ratissé)
+        const rake = Math.sin(x * 0.34 + Math.cos(y * 0.015) * 1.2) * 10;
+        const g = (n - 0.5) * 34 + rake;
+        data[i]     = Math.max(108, Math.min(208, 162 + g));
+        data[i + 1] = Math.max(98, Math.min(194, 148 + g));
+        data[i + 2] = Math.max(78, Math.min(168, 120 + g));
+      } else if (x < 354 || x > 1694) {
+        // Dégagement béton peint vert ACO & herbe sarthoise
+        const mow = ((Math.floor(x / 16) % 2) === 0 ? 5 : -4);
+        const g = (n - 0.5) * 22 + mow;
+        data[i]     = Math.max(28, Math.min(92, 50 + g));
+        data[i + 1] = Math.max(62, Math.min(136, 98 + g));
+        data[i + 2] = Math.max(26, Math.min(78, 44 + g));
       } else if (x < 386 || x > 1662) {
-        // Pelouse verte sarthoise en bordure des vibreurs
-        const g = (n - 0.5) * 24;
-        data[i]   = Math.max(32, Math.min(96, 54 + g));
-        data[i+1] = Math.max(62, Math.min(134, 96 + g));
-        data[i+2] = Math.max(28, Math.min(80, 46 + g));
+        // Tapis vert Endurance ACO derrière les vibreurs bleu/jaune
+        const g = (n - 0.5) * 14;
+        data[i]     = Math.max(14, Math.min(48, 24 + g));
+        data[i + 1] = Math.max(66, Math.min(118, 92 + g));
+        data[i + 2] = Math.max(36, Math.min(76, 52 + g));
       } else {
-        // Asphalte endurance texturé
-        const grain = (n - 0.5) * 19;
-        data[i]   = Math.max(15, Math.min(54, 26 + grain));
-        data[i+1] = Math.max(17, Math.min(58, 29 + grain));
-        data[i+2] = Math.max(21, Math.min(64, 35 + grain));
+        // Enrobé Endurance 24H patiné à fort contraste minéral
+        const sparkle = n > 0.96 ? 19 : 0;
+        const grain = (n - 0.5) * 20 + sparkle;
+        data[i]     = Math.max(14, Math.min(66, 25 + grain));
+        data[i + 1] = Math.max(16, Math.min(70, 28 + grain));
+        data[i + 2] = Math.max(20, Math.min(76, 34 + grain));
       }
     }
   }
   ctx.putImageData(imgData, 0, 0);
 
-  // Traces de gomme 24H sur les deux rails de trajectoire
+  // Traces de gomme intenses d'endurance 24H + raccords de bitume
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
   for (let lane = 0; lane < 4; lane++) {
-    const x = 680 + lane * 225 + (lane % 2) * 30;
-    const rubber = ctx.createLinearGradient(x - 52, 0, x + 52, 0);
-    rubber.addColorStop(0, 'rgba(8,10,14,0)');
-    rubber.addColorStop(0.32, 'rgba(8,10,14,0.16)');
-    rubber.addColorStop(0.5, 'rgba(6,8,12,0.24)');
-    rubber.addColorStop(0.68, 'rgba(8,10,14,0.16)');
-    rubber.addColorStop(1, 'rgba(8,10,14,0)');
+    const x = 678 + lane * 226 + (lane % 2) * 30;
+    const rubber = ctx.createLinearGradient(x - 58, 0, x + 58, 0);
+    rubber.addColorStop(0, 'rgba(6,8,12,0)');
+    rubber.addColorStop(0.28, 'rgba(6,8,12,0.18)');
+    rubber.addColorStop(0.5, 'rgba(5,7,11,0.30)');
+    rubber.addColorStop(0.72, 'rgba(6,8,12,0.18)');
+    rubber.addColorStop(1, 'rgba(6,8,12,0)');
     ctx.fillStyle = rubber;
-    ctx.fillRect(x - 52, 0, 104, 1024);
+    ctx.fillRect(x - 58, 0, 116, 1024);
   }
   ctx.globalCompositeOperation = 'source-over';
+  [768, 1024, 1280].forEach(jx => {
+    ctx.fillStyle = 'rgba(5,7,11,0.16)';
+    ctx.fillRect(jx, 0, 3, 1024);
+  });
+  for (let y = 84; y < 1024; y += 168) {
+    ctx.fillStyle = 'rgba(5,7,11,0.13)';
+    ctx.fillRect(462, y, 1124, 2);
+  }
   ctx.restore();
 
   const grooveGrad = ctx.createLinearGradient(500, 0, 1548, 0);
   grooveGrad.addColorStop(0.0, 'rgba(0,0,0,0)');
-  grooveGrad.addColorStop(0.25, 'rgba(6,8,12,0.40)');
-  grooveGrad.addColorStop(0.5, 'rgba(14,17,24,0.14)');
-  grooveGrad.addColorStop(0.75, 'rgba(6,8,12,0.40)');
+  grooveGrad.addColorStop(0.24, 'rgba(6,8,12,0.44)');
+  grooveGrad.addColorStop(0.5, 'rgba(14,17,24,0.15)');
+  grooveGrad.addColorStop(0.76, 'rgba(6,8,12,0.44)');
   grooveGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
   ctx.fillStyle = grooveGrad;
   ctx.fillRect(500, 0, 1048, 1024);
 
-  // Lignes blanches FIA de limite de piste
   ctx.fillStyle = '#f8fafc';
   ctx.fillRect(446, 0, 14, 1024);
   ctx.fillRect(1588, 0, 14, 1024);
 
-  // Vibreurs emblématiques BLEU & JAUNE du Mans (ACO / 24H)
   for (let y = 0; y < 1024; y += 128) {
     ctx.fillStyle = '#0042a6';
     ctx.fillRect(386, y, 60, 64);
@@ -2576,10 +2641,10 @@ function createLeMansTrackTexture() {
     ctx.fillRect(1602, y + 64, 60, 64);
   }
 
-  // Bordure béton entre pelouse et graviers
-  ctx.fillStyle = 'rgba(218,214,202,0.55)';
-  ctx.fillRect(302, 0, 6, 1024);
-  ctx.fillRect(1740, 0, 6, 1024);
+  // Bordure blanche/béton ACO entre la bande verte et le bac à graviers
+  ctx.fillStyle = 'rgba(232,230,220,0.80)';
+  ctx.fillRect(283, 0, 8, 1024);
+  ctx.fillRect(1757, 0, 8, 1024);
 
   const tex = createColorTexture(c);
   tex.wrapS = THREE.ClampToEdgeWrapping;
@@ -2589,6 +2654,147 @@ function createLeMansTrackTexture() {
   return tex;
 }
 const leMansTrackTex = createLeMansTrackTexture();
+
+// Textures PBR partagées pour la rugosité d'asphalte, les vibreurs 3D dentelés, les glissières Armco profilées et la grille de départ FIA
+function createAsphaltRoughnessTexture() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#e8e8e8'; ctx.fillRect(0, 0, 512, 512);
+  // Trajectoire gommée légèrement plus satinée (capte la lumière rasante du soleil et des phares)
+  [168, 224, 286, 342].forEach(x => {
+    const g = ctx.createLinearGradient(x - 24, 0, x + 24, 0);
+    g.addColorStop(0, 'rgba(155,155,155,0)');
+    g.addColorStop(0.5, 'rgba(138,138,138,0.55)');
+    g.addColorStop(1, 'rgba(155,155,155,0)');
+    ctx.fillStyle = g; ctx.fillRect(x - 24, 0, 48, 512);
+  });
+  // Lignes peintes plus lisses
+  ctx.fillStyle = '#b4b4b4';
+  ctx.fillRect(111, 0, 5, 512);
+  ctx.fillRect(396, 0, 5, 512);
+  const img = ctx.getImageData(0, 0, 512, 512), d = img.data;
+  let s = 0x77A19B;
+  for (let i = 0; i < d.length; i += 4) {
+    s = (Math.imul(s ^ (s >>> 15), 1 | s) + 0x6D2B79F5) | 0;
+    const n = ((s >>> 9) & 31) - 15;
+    const v = Math.max(105, Math.min(252, d[i] + n));
+    d[i] = d[i + 1] = d[i + 2] = v;
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.encoding = THREE.LinearEncoding;
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1, 180);
+  return t;
+}
+const sharedAsphaltRoughTex = createAsphaltRoughnessTexture();
+
+function createKerbDetailTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f4f4f4'; ctx.fillRect(0, 0, 256, 256);
+  const img = ctx.getImageData(0, 0, 256, 256), d = img.data;
+  let s = 0x3C9E11;
+  for (let i = 0; i < d.length; i += 4) {
+    s = (Math.imul(s ^ (s >>> 15), 1 | s) + 0x6D2B79F5) | 0;
+    const v = 224 + (((s >>> 10) & 31) - 16);
+    d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  // Stries dentelées de vibreur FIA + traces de pneus noires sur l'arête intérieure
+  for (let y = 0; y < 256; y += 16) {
+    ctx.fillStyle = 'rgba(0,0,0,0.13)'; ctx.fillRect(0, y, 185, 3);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(0, y + 3, 185, 2);
+  }
+  const scuff = ctx.createLinearGradient(12, 0, 118, 0);
+  scuff.addColorStop(0, 'rgba(15,17,22,0.10)');
+  scuff.addColorStop(0.45, 'rgba(12,14,18,0.28)');
+  scuff.addColorStop(1, 'rgba(15,17,22,0)');
+  ctx.fillStyle = scuff; ctx.fillRect(12, 0, 106, 256);
+  const t = createColorTexture(c);
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+const sharedKerbDetailTex = createKerbDetailTexture();
+
+function createArmcoRailTextures() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const ctx = c.getContext('2d');
+  // Profil W-beam de glissière métallique à 3 ondes horizontales + joints boulonnés
+  const g = ctx.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0.00, '#dce2e8');
+  g.addColorStop(0.12, '#8b95a1');
+  g.addColorStop(0.24, '#eef2f6');
+  g.addColorStop(0.37, '#646e7a');
+  g.addColorStop(0.50, '#e8edf2');
+  g.addColorStop(0.63, '#68727e');
+  g.addColorStop(0.76, '#eef2f6');
+  g.addColorStop(0.89, '#7a8490');
+  g.addColorStop(1.00, '#49525c');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 128);
+  // Joints verticaux et boulons tous les 4 m
+  [0, 128].forEach(x => {
+    ctx.fillStyle = 'rgba(20,25,32,0.42)'; ctx.fillRect(x, 0, 4, 128);
+    ctx.fillStyle = 'rgba(255,255,255,0.32)'; ctx.fillRect(x + 4, 0, 2, 128);
+    [28, 64, 98].forEach(y => {
+      ctx.fillStyle = '#333b45';
+      ctx.beginPath(); ctx.arc(x + 12, y, 3.5, 0, Math.PI * 2); ctx.fill();
+    });
+  });
+  const map = createColorTexture(c);
+  map.wrapS = THREE.RepeatWrapping; map.wrapT = THREE.ClampToEdgeWrapping;
+  const bump = new THREE.CanvasTexture(c);
+  bump.encoding = THREE.LinearEncoding;
+  bump.wrapS = THREE.RepeatWrapping; bump.wrapT = THREE.ClampToEdgeWrapping;
+  return { map, bump };
+}
+const sharedArmcoTex = createArmcoRailTextures();
+
+function createStartFinishGridTexture() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 2048;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 512, 2048);
+  // Damier officiel de ligne de départ / arrivée (en haut du ruban : v proche de t = 0.002)
+  const lineY = 176;
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(18, lineY - 10, 476, 6);
+  const cols = 20, rows = 3, sqW = 476 / cols, sqH = 18;
+  for (let r = 0; r < rows; r++) {
+    for (let col = 0; col < cols; col++) {
+      ctx.fillStyle = ((r + col) % 2 === 0) ? '#f8fafc' : '#11151c';
+      ctx.fillRect(18 + col * sqW, lineY + r * sqH, sqW + 0.5, sqH);
+    }
+  }
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(18, lineY + rows * sqH + 3, 476, 5);
+
+  // 12 emplacements de grille FIA décalés gauche / droite derrière la ligne
+  ctx.strokeStyle = 'rgba(248,250,252,0.90)';
+  ctx.fillStyle = 'rgba(248,250,252,0.90)';
+  ctx.lineWidth = 6;
+  for (let slot = 0; slot < 12; slot++) {
+    const isLeft = (slot % 2 === 0);
+    const cx = isLeft ? 156 : 356;
+    const sy = 310 + slot * 140;
+    const bw = 112, bh = 36;
+    // Marquage en U ouvert vers l'arrière + barre jaune de repère pilote
+    ctx.beginPath();
+    ctx.moveTo(cx - bw * 0.5, sy + bh);
+    ctx.lineTo(cx - bw * 0.5, sy);
+    ctx.lineTo(cx + bw * 0.5, sy);
+    ctx.lineTo(cx + bw * 0.5, sy + bh);
+    ctx.stroke();
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(cx - bw * 0.5 - 16, sy - 3, 12, 7);
+    ctx.fillRect(cx + bw * 0.5 + 4, sy - 3, 12, 7);
+  }
+  const t = createColorTexture(c);
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+const sharedStartGridTex = createStartFinishGridTexture();
 
 function createPorschePlateTexture() {
   const c = document.createElement('canvas');
@@ -3328,7 +3534,8 @@ function createScenicGrassTexture(themeKey) {
 function disposeCircuitContainer() {
   const sharedTextures = new Set([
     paulRicardTrackTex, magnyCoursTrackTex, leMansTrackTex, board150Tex, board100Tex, board50Tex,
-    sharedFoliageAtlas, sharedGrassTextures.magnycours, sharedGrassTextures.paulricard, sharedGrassTextures.lemans
+    sharedFoliageAtlas, sharedGrassTextures.magnycours, sharedGrassTextures.paulricard, sharedGrassTextures.lemans,
+    sharedAsphaltRoughTex, sharedKerbDetailTex, sharedArmcoTex.map, sharedArmcoTex.bump, sharedStartGridTex
   ]);
   const geos = new Set(), mats = new Set(), texs = new Set();
   circuitWorldContainer.traverse(obj => {
@@ -3357,20 +3564,23 @@ var activeNightCircuitMats = [];
 function updateTrackWeatherAppearance() {
   const isWet = weatherMode === 3;
   const isNight = weatherMode === 2;
+  const isGolden = weatherMode === 1;
   if (activeRoadMaterial) {
-    activeRoadMaterial.roughness = isWet ? 0.24 : 0.94;
-    activeRoadMaterial.metalness = isWet ? 0.14 : 0.0;
-    activeRoadMaterial.envMapIntensity = isWet ? 1.48 : 0.55;
+    activeRoadMaterial.roughness = isWet ? 0.26 : 0.95;
+    activeRoadMaterial.metalness = isWet ? 0.16 : 0.02;
+    activeRoadMaterial.envMapIntensity = isWet ? 1.55 : isGolden ? 0.78 : 0.62;
     activeRoadMaterial.color.setHex(isWet ? 0xc0cad4 : 0xffffff);
     activeRoadMaterial.needsUpdate = true;
   }
   if (activeKerbMaterial) {
-    activeKerbMaterial.roughness = isWet ? 0.34 : 0.91;
-    activeKerbMaterial.metalness = isWet ? 0.08 : 0.0;
+    activeKerbMaterial.roughness = isWet ? 0.32 : 0.84;
+    activeKerbMaterial.metalness = isWet ? 0.08 : 0.02;
     activeKerbMaterial.needsUpdate = true;
   }
   activeNightCircuitMats.forEach(m => {
-    m.opacity = isNight ? 0.95 : isWet ? 0.42 : 0.0;
+    const baseNight = (m.userData && m.userData.nightOpacity) || 0.95;
+    const baseGolden = (m.userData && m.userData.goldenOpacity) || 0.0;
+    m.opacity = isNight ? baseNight : isWet ? baseNight * 0.48 : isGolden ? baseGolden : 0.0;
   });
 }
 
@@ -3516,10 +3726,11 @@ function buildFull3DCircuit() {
   const roadMat = new THREE.MeshStandardMaterial({
     map: cfg.trackTex,
     bumpMap: asphaltBumpTex,
-    bumpScale: 0.026,
-    roughness: 0.94,
-    metalness: 0.0,
-    envMapIntensity: 0.55,
+    bumpScale: 0.028,
+    roughnessMap: sharedAsphaltRoughTex,
+    roughness: 0.95,
+    metalness: 0.02,
+    envMapIntensity: 0.62,
     side: THREE.DoubleSide
   });
   activeRoadMaterial = roadMat;
@@ -3527,35 +3738,97 @@ function buildFull3DCircuit() {
   roadMesh.receiveShadow = true;
   circuitWorldContainer.add(roadMesh);
 
-  // Vibreurs bicolores et bandes de dégagement en béton : géométrie fusionnée
-  // en quelques meshes continus pour conserver un coût de rendu faible.
-  function buildTrackEdgeRibbon(side, innerOffset, outerOffset, material, stripeColors) {
-    const ribbonPositions = [], ribbonColors = [], ribbonIndices = [];
-    const colorA = new THREE.Color(stripeColors ? stripeColors[0] : 0xffffff);
-    const colorB = new THREE.Color(stripeColors ? stripeColors[1] : 0xffffff);
-    const innerPts = buildSafeOffsetProfile(side, innerOffset, 50).snapped;
-    const outerPts = buildSafeOffsetProfile(side, outerOffset, 50).snapped;
+  // Damier officiel de départ/arrivée + 12 emplacements de grille FIA conformés à la ligne droite principale
+  {
+    const gridSteps = 56;
+    const gridLenMeters = 148;
+    const tFront = 0.0085;
+    const tSpan = gridLenMeters / Math.max(2000, CIRCUIT_TOTAL_METERS);
+    const gPos = [], gUv = [], gIdx = [];
+    const gridHalfW = ASPHALT_HALF_WIDTH - 0.55;
+    for (let s = 0; s <= gridSteps; s++) {
+      const uFrac = s / gridSteps;
+      const tVal = (tFront - uFrac * tSpan + 1) % 1;
+      const smp = getTrackSampleAtT(tVal);
+      const pL = smp.pos.clone().addScaledVector(smp.right, -gridHalfW);
+      const pR = smp.pos.clone().addScaledVector(smp.right, gridHalfW);
+      gPos.push(pL.x, 0.029, pL.z, pR.x, 0.029, pR.z);
+      gUv.push(0, 1 - uFrac, 1, 1 - uFrac);
+      if (s < gridSteps) {
+        const a = s * 2, b = a + 1, c = a + 2, d = a + 3;
+        gIdx.push(a, b, c, b, d, c);
+      }
+    }
+    const gridGeo = new THREE.BufferGeometry();
+    gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(gPos, 3));
+    gridGeo.setAttribute('uv', new THREE.Float32BufferAttribute(gUv, 2));
+    gridGeo.setIndex(gIdx);
+    gridGeo.computeVertexNormals();
+    const gridMat = new THREE.MeshStandardMaterial({
+      map: sharedStartGridTex,
+      transparent: true,
+      roughness: 0.78,
+      metalness: 0.0,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      side: THREE.DoubleSide
+    });
+    const gridMesh = new THREE.Mesh(gridGeo, gridMat);
+    gridMesh.receiveShadow = true;
+    gridMesh.renderOrder = 1;
+    circuitWorldContainer.add(gridMesh);
+  }
+
+  // Vibreurs 3D biseautés FIA + bande extérieure Astroturf : relief réel, texture béton/traces de gomme et normales orientées vers le ciel.
+  function build3DKerbRibbon(side, innerOffset, outerOffset, material, stripeColors) {
+    const rPos = [], rCol = [], rUv = [], rIdx = [];
+    const colorA = new THREE.Color(stripeColors ? stripeColors[0] : 0xffffff).convertSRGBToLinear();
+    const colorB = new THREE.Color(stripeColors ? stripeColors[1] : 0xffffff).convertSRGBToLinear();
+    const astroColor = new THREE.Color(cfg.id === 'lemans' ? 0x165b33 : 0x1e5932).convertSRGBToLinear();
+    const crestOffset = innerOffset + (outerOffset - innerOffset) * 0.38;
+    const astroOffset = outerOffset + 0.82;
+    const pts0 = buildSafeOffsetProfile(side, innerOffset, 50).snapped;
+    const pts1 = buildSafeOffsetProfile(side, crestOffset, 50).snapped;
+    const pts2 = buildSafeOffsetProfile(side, outerOffset, 50).snapped;
+    const pts3 = buildSafeOffsetProfile(side, astroOffset, 50).snapped;
     let travelled = 0;
     for (let i = 0; i <= TRACK_SAMPLES; i++) {
       const idx = i % TRACK_SAMPLES;
       const sample = trackTable[idx];
       if (i > 0) travelled += sample.pos.distanceTo(trackTable[(i - 1) % TRACK_SAMPLES].pos);
-      const inner = innerPts[idx];
-      const outer = outerPts[idx];
-      ribbonPositions.push(inner.x, 0.035, inner.z, outer.x, 0.035, outer.z);
-      if (stripeColors) {
-        const color = (Math.floor(travelled / 4.5) % 2) ? colorA : colorB;
-        ribbonColors.push(color.r, color.g, color.b, color.r, color.g, color.b);
-      }
+      const p0 = pts0[idx], p1 = pts1[idx], p2 = pts2[idx], p3 = pts3[idx];
+      rPos.push(
+        p0.x, 0.023, p0.z,
+        p1.x, 0.074, p1.z,
+        p2.x, 0.045, p2.z,
+        p3.x, 0.022, p3.z
+      );
+      const blockPos = travelled / 3.2;
+      const seam = (blockPos - Math.floor(blockPos)) < 0.045 ? 0.76 : 1.0;
+      const c = ((Math.floor(blockPos) % 2) ? colorA : colorB);
+      rCol.push(
+        c.r * seam, c.g * seam, c.b * seam,
+        c.r * seam, c.g * seam, c.b * seam,
+        c.r * 0.90 * seam, c.g * 0.90 * seam, c.b * 0.90 * seam,
+        astroColor.r, astroColor.g, astroColor.b
+      );
+      const vTex = travelled * 0.42;
+      rUv.push(0.02, vTex, 0.38, vTex, 0.72, vTex, 0.98, vTex);
       if (i < TRACK_SAMPLES) {
-        const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
-        ribbonIndices.push(a, c, b, b, c, d);
+        const base = i * 4, next = (i + 1) * 4;
+        for (let k = 0; k < 3; k++) {
+          const a = base + k, b = base + k + 1, c0 = next + k, d = next + k + 1;
+          if (side > 0) rIdx.push(a, b, c0, b, d, c0);
+          else rIdx.push(a, c0, b, b, c0, d);
+        }
       }
     }
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(ribbonPositions, 3));
-    if (stripeColors) geometry.setAttribute('color', new THREE.Float32BufferAttribute(ribbonColors, 3));
-    geometry.setIndex(ribbonIndices);
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(rCol, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(rUv, 2));
+    geometry.setIndex(rIdx);
     geometry.computeVertexNormals();
     const mesh = new THREE.Mesh(geometry, material);
     mesh.receiveShadow = true;
@@ -3564,24 +3837,48 @@ function buildFull3DCircuit() {
   }
 
   const kerbMaterial = new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: 0.91, metalness: 0.0, side: THREE.DoubleSide
+    map: sharedKerbDetailTex, vertexColors: true, roughness: 0.84, metalness: 0.02, side: THREE.DoubleSide
   });
   activeKerbMaterial = kerbMaterial;
   const asphaltEdge = ASPHALT_HALF_WIDTH;
   const kerbEdge = KERB_OUT;
   [-1, 1].forEach(side => {
-    buildTrackEdgeRibbon(side, asphaltEdge, kerbEdge, kerbMaterial, cfg.kerbColors);
+    build3DKerbRibbon(side, asphaltEdge, kerbEdge, kerbMaterial, cfg.kerbColors);
   });
 
+  // Glissières métalliques profilées Armco W-Beam + poteaux acier instanciés
   const railMat = new THREE.MeshStandardMaterial({
-    color: cfg.railColor, metalness: cfg.railMetalness, roughness: cfg.railRoughness, side: THREE.DoubleSide
+    color: cfg.railColor,
+    map: sharedArmcoTex.map,
+    bumpMap: sharedArmcoTex.bump,
+    bumpScale: 0.035,
+    metalness: cfg.railMetalness,
+    roughness: cfg.railRoughness,
+    side: THREE.DoubleSide
   });
+  const armcoPostCoords = [];
   [-1, 1].forEach(side => {
     const railLoop = buildSafeOffsetProfile(side, halfW + 0.5, 120).loop;
-    const rPos = [], rIndices = [], M = railLoop.length;
+    const rPos = [], rUv = [], rIndices = [], M = railLoop.length;
+    let railTravel = 0, postAcc = 3.6;
     for (let i = 0; i <= M; i++) {
       const pt = railLoop[i % M];
-      rPos.push(pt.x, 0.0, pt.z, pt.x, 0.85, pt.z);
+      if (i > 0) {
+        const prev = railLoop[(i - 1) % M];
+        const seg = Math.hypot(pt.x - prev.x, pt.z - prev.z);
+        railTravel += seg;
+        postAcc += seg;
+        if (i < M && postAcc >= 3.6) {
+          const dx = pt.x - prev.x, dz = pt.z - prev.z, dl = Math.hypot(dx, dz) || 1;
+          // Poteau IPE juste derrière la glissière (côté extérieur à la piste)
+          const nx = (-dz / dl) * side, nz = (dx / dl) * side;
+          armcoPostCoords.push({ x: pt.x + nx * 0.16, z: pt.z + nz * 0.16, yaw: Math.atan2(dx, dz) });
+          postAcc = 0;
+        }
+      }
+      rPos.push(pt.x, 0.0, pt.z, pt.x, 0.92, pt.z);
+      const uRail = railTravel / 4.0;
+      rUv.push(uRail, 0, uRail, 1);
       if (i < M) {
         const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
         rIndices.push(a, b, c, b, d, c);
@@ -3589,12 +3886,41 @@ function buildFull3DCircuit() {
     }
     const rGeo = new THREE.BufferGeometry();
     rGeo.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
+    rGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rUv, 2));
     rGeo.setIndex(rIndices);
     rGeo.computeVertexNormals();
-    circuitWorldContainer.add(new THREE.Mesh(rGeo, railMat));
+    const rMesh = new THREE.Mesh(rGeo, railMat);
+    rMesh.receiveShadow = true;
+    circuitWorldContainer.add(rMesh);
   });
+  if (armcoPostCoords.length) {
+    const postGeo = new THREE.BoxGeometry(0.14, 1.02, 0.14);
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.76, roughness: 0.36 });
+    const postInst = new THREE.InstancedMesh(postGeo, postMat, armcoPostCoords.length);
+    const pDummy = new THREE.Object3D();
+    armcoPostCoords.forEach((p, idx) => {
+      pDummy.position.set(p.x, 0.50, p.z);
+      pDummy.rotation.set(0, p.yaw, 0);
+      pDummy.updateMatrix();
+      postInst.setMatrixAt(idx, pDummy.matrix);
+    });
+    postInst.instanceMatrix.needsUpdate = true;
+    circuitWorldContainer.add(postInst);
+  }
 
+  let boundsMinX = Infinity, boundsMaxX = -Infinity, boundsMinZ = Infinity, boundsMaxZ = -Infinity;
+  trackTable.forEach(function(sample) {
+    boundsMinX = Math.min(boundsMinX, sample.pos.x);
+    boundsMaxX = Math.max(boundsMaxX, sample.pos.x);
+    boundsMinZ = Math.min(boundsMinZ, sample.pos.z);
+    boundsMaxZ = Math.max(boundsMaxZ, sample.pos.z);
+  });
+  const sceneryCenterX = (boundsMinX + boundsMaxX) * 0.5;
+  const sceneryCenterZ = (boundsMinZ + boundsMaxZ) * 0.5;
+
+  // Terrain régional multi-biome (0 = Bocage Nivernais & parcelles agricoles, 1 = Garrigue calcaire du Castellet, 2 = Pinède sarthoise du Mans)
   const grassTexture = createScenicGrassTexture(cfg.grassTheme);
+  const groundThemeCode = cfg.id === 'magnycours' ? 0.0 : cfg.id === 'paulricard' ? 1.0 : 2.0;
   const groundMaterial = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: grassTexture,
@@ -3602,11 +3928,67 @@ function buildFull3DCircuit() {
     metalness: 0.0
   });
   groundMaterial.onBeforeCompile = function(shader) {
+    shader.uniforms.uGroundTheme = { value: groundThemeCode };
+    shader.uniforms.uSceneCenter = { value: new THREE.Vector2(sceneryCenterX, sceneryCenterZ) };
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      '#include <common>\nvarying vec3 vPRGroundWorld;'
+    );
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvPRGroundWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <common>',
+      [
+        '#include <common>',
+        'varying vec3 vPRGroundWorld;',
+        'uniform float uGroundTheme;',
+        'uniform vec2 uSceneCenter;',
+        'float grHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
+        'float grNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(grHash(i), grHash(i + vec2(1.0, 0.0)), f.x), mix(grHash(i + vec2(0.0, 1.0)), grHash(i + vec2(1.0, 1.0)), f.x), f.y); }'
+      ].join('\n')
+    );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <color_fragment>',
-      '#include <color_fragment>\nfloat prGroundLuma = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));\ndiffuseColor.rgb = max(vec3(0.0), mix(vec3(prGroundLuma), diffuseColor.rgb, 0.85));'
+      [
+        '#include <color_fragment>',
+        'vec2 gPos = vPRGroundWorld.xz;',
+        'float distC = length(gPos - uSceneCenter);',
+        'float farBlend = smoothstep(520.0, 960.0, distC);',
+        'float macro = grNoise(gPos * 0.0045) * 0.65 + grNoise(gPos * 0.014) * 0.35;',
+        'if (uGroundTheme < 0.5) {',
+        '  // Bocage Nivernais (Magny-Cours) : mosaïque de champs (blé doré, pâtures vertes, terre labourée) et lignes de haies',
+        '  vec2 rPos = mat2(0.84, -0.54, 0.54, 0.84) * gPos + vec2(grNoise(gPos * 0.002) * 55.0);',
+        '  vec2 cell = floor(rPos / vec2(220.0, 165.0));',
+        '  vec2 fuv = fract(rPos / vec2(220.0, 165.0));',
+        '  float cid = grHash(cell);',
+        '  vec3 fieldCol = cid < 0.30 ? vec3(0.30, 0.38, 0.14) : cid < 0.58 ? vec3(0.16, 0.29, 0.11) : cid < 0.80 ? vec3(0.36, 0.30, 0.14) : vec3(0.21, 0.17, 0.12);',
+        '  float furrow = 0.94 + 0.06 * sin((cid > 0.5 ? rPos.x : rPos.y) * 0.65);',
+        '  float hedge = 1.0 - smoothstep(0.0, 0.032, min(min(fuv.x, 1.0 - fuv.x), min(fuv.y, 1.0 - fuv.y)));',
+        '  fieldCol = mix(fieldCol * furrow * (0.85 + 0.30 * macro), vec3(0.07, 0.15, 0.06), hedge * 0.82);',
+        '  diffuseColor.rgb = mix(diffuseColor.rgb * (0.88 + 0.24 * macro), fieldCol, farBlend * 0.86);',
+        '} else if (uGroundTheme < 1.5) {',
+        '  // Plateau du Camp / Le Castellet (Paul Ricard) : garrigue sèche, affleurements de calcaire clair et terre ocre du Var',
+        '  float rockMask = smoothstep(0.54, 0.78, grNoise(gPos * 0.011 + 4.2));',
+        '  float ochreMask = smoothstep(0.45, 0.72, grNoise(gPos * 0.006 - 2.1));',
+        '  vec3 garrigue = mix(diffuseColor.rgb * 0.94, vec3(0.28, 0.23, 0.15), ochreMask * 0.45);',
+        '  garrigue = mix(garrigue, vec3(0.46, 0.44, 0.39), rockMask * (0.28 + 0.42 * farBlend));',
+        '  diffuseColor.rgb = garrigue * (0.86 + 0.26 * macro);',
+        '} else {',
+        '  // Sarthe / Le Mans : sous-bois de pins maritimes sombres, clairières sablonneuses et pelouses ACO',
+        '  float sandMask = smoothstep(0.58, 0.80, grNoise(gPos * 0.008 + 7.7));',
+        '  float forestMask = smoothstep(0.38, 0.70, grNoise(gPos * 0.005 - 3.4));',
+        '  vec3 sarthe = mix(diffuseColor.rgb, vec3(0.08, 0.16, 0.08), forestMask * (0.30 + 0.45 * farBlend));',
+        '  sarthe = mix(sarthe, vec3(0.34, 0.30, 0.21), sandMask * 0.38 * farBlend);',
+        '  diffuseColor.rgb = sarthe * (0.88 + 0.24 * macro);',
+        '}',
+        'float prGroundLuma = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));',
+        'diffuseColor.rgb = max(vec3(0.0), mix(vec3(prGroundLuma), diffuseColor.rgb, 0.92));'
+      ].join('\n')
     );
   };
+  groundMaterial.customProgramCacheKey = function() { return 'pr-biome-ground-v3-' + cfg.id; };
   const groundMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(14000, 14000),
     groundMaterial
@@ -3616,12 +3998,8 @@ function buildFull3DCircuit() {
   groundMesh.receiveShadow = true;
   circuitWorldContainer.add(groundMesh);
 
-  // Décor provençal amélioré : végétation en bord de piste et reliefs très éloignés.
-  // Les montagnes sont volontairement placées à plusieurs centaines de mètres du bord
-  // afin qu'aucun sommet ne puisse apparaître sur l'asphalte ou dans la zone de dégagement.
+  // Décor régional réaliste : végétation, reliefs stratifiés et monuments emblématiques.
   const scenery = new THREE.Group();
-  // Filtre global contre les objets dans l'emprise de la piste ou dans son infield.
-  // Les sections rapprochées du circuit rendent insuffisant un simple décalage local.
   function isSceneryPointSafe(position, clearance, excludeInfield) {
     const x = position.x, z = position.z;
     let minDistanceSq = Infinity;
@@ -3644,40 +4022,103 @@ function buildFull3DCircuit() {
     return value - Math.floor(value);
   };
 
-  // Trois crêtes provençales superposées, continues autour de tout le circuit.
-  function addMountainRange(range) {
+  // Murs de pneus empilés / blocs Tecpro bicolores à l'extérieur des gros freinages (au-delà de WALL_D, zéro collision modifiée)
+  {
+    const isTecpro = cfg.id === 'paulricard';
+    const wallGeo = isTecpro
+      ? new THREE.BoxGeometry(1.15, 0.98, 2.25)
+      : new THREE.CylinderGeometry(0.46, 0.46, 1.02, 12);
+    const colPrimary = cfg.id === 'lemans' ? 0x0042a6 : cfg.id === 'paulricard' ? 0x0072ce : 0xc8262e;
+    const colSecondary = cfg.id === 'lemans' ? 0xfacc15 : cfg.id === 'paulricard' ? 0xdc1f2e : 0xf1f5f9;
+    const matA = new THREE.MeshStandardMaterial({ color: colPrimary, roughness: 0.74, metalness: 0.04 });
+    const matB = new THREE.MeshStandardMaterial({ color: colSecondary, roughness: 0.74, metalness: 0.04 });
+    const listA = [], listB = [];
+    const wallDum = new THREE.Object3D();
+    cfg.heavyBrakingT.forEach((bt, bIdx) => {
+      // Détermine le côté extérieur du virage à partir de la courbure moyenne au point de corde
+      let curvSum = 0;
+      for (let k = -4; k <= 14; k++) curvSum += getTrackSampleAtT(bt + k * 0.0025).curvature;
+      const outerSide = curvSum >= 0 ? -1 : 1;
+      for (let s = -14; s <= 16; s++) {
+        const t = (bt + s * (isTecpro ? 0.00058 : 0.00032) + 1) % 1;
+        const smp = getTrackSampleAtT(t);
+        const pos = smp.pos.clone().addScaledVector(smp.right, outerSide * (halfW - 0.05));
+        if (!isSceneryPointSafe(pos, halfW - 0.45, false)) continue;
+        wallDum.position.set(pos.x, 0.50, pos.z);
+        wallDum.rotation.set(0, smp.heading, 0);
+        wallDum.updateMatrix();
+        const blockIdx = Math.floor((s + 20) / (isTecpro ? 2 : 3)) + bIdx;
+        if (blockIdx % 2 === 0) listA.push(wallDum.matrix.clone());
+        else listB.push(wallDum.matrix.clone());
+      }
+    });
+    [[listA, matA], [listB, matB]].forEach(([arr, mt]) => {
+      if (!arr.length) return;
+      const im = new THREE.InstancedMesh(wallGeo, mt, arr.length);
+      arr.forEach((mx, i) => im.setMatrixAt(i, mx));
+      im.instanceMatrix.needsUpdate = true;
+      im.receiveShadow = true;
+      circuitWorldContainer.add(im);
+    });
+  }
+
+  // Reliefs géographiques propres à chaque région : falaises calcaires de la Sainte-Baume (Paul Ricard),
+  // collines bocagères du Morvan (Magny-Cours) ou crêtes boisées de la Sarthe (Le Mans).
+  function addMountainRange(range, rangeIdx) {
     const segments = 320;
     const positions = [];
     const colors = [];
     const indices = [];
     const baseColor = new THREE.Color(range.color).convertSRGBToLinear();
+    const rockColor = new THREE.Color(
+      cfg.id === 'paulricard' ? (rangeIdx === 2 ? 0x9fb0bf : 0xcbc7ba) :
+      cfg.id === 'magnycours' ? 0x768764 : 0x48624b
+    ).convertSRGBToLinear();
+    const valleyColor = new THREE.Color(
+      cfg.id === 'paulricard' ? 0x3b4d38 :
+      cfg.id === 'magnycours' ? 0x38542e : 0x223d24
+    ).convertSRGBToLinear();
     for (let i = 0; i <= segments; i++) {
       const angle = i / segments * Math.PI * 2;
       const wave = 0.5
         + 0.22 * Math.sin(angle * 3.0 + range.phase)
         + 0.14 * Math.sin(angle * 7.0 + range.phase * 1.7)
         + 0.08 * Math.sin(angle * 17.0 + range.phase * 2.3)
-        + 0.04 * Math.sin(angle * 31.0 + range.phase * 0.7);
-      const height = range.baseHeight + range.amplitude * Math.max(0.04, wave);
+        + 0.05 * Math.sin(angle * 31.0 + range.phase * 0.7);
+      const cliffBoost = cfg.id === 'paulricard' ? (0.85 + 0.35 * Math.max(0, Math.sin(angle * 2.0 + 1.1))) : 1.0;
+      const height = (range.baseHeight + range.amplitude * Math.max(0.04, wave)) * cliffBoost;
       const crestRadius = range.crestRadius + 38 * Math.sin(angle * 5.0 + range.phase) + 17 * Math.sin(angle * 13.0 + range.phase * 1.4);
+      const midInR = range.innerRadius + (crestRadius - range.innerRadius) * 0.58;
+      const midOutR = crestRadius + (range.outerRadius - crestRadius) * 0.45;
       const radii = [
         range.innerRadius + 18 * Math.sin(angle * 4.0 + range.phase * 0.8),
+        midInR,
         crestRadius,
+        midOutR,
         range.outerRadius + 34 * Math.sin(angle * 4.0 + range.phase * 1.2)
       ];
-      const heights = [-1.2, height, -1.2];
-      for (let layer = 0; layer < 3; layer++) {
+      const heights = [-1.5, height * 0.46, height, height * 0.52, -1.5];
+      for (let layer = 0; layer < 5; layer++) {
         const x = range.centerX + Math.cos(angle) * radii[layer];
         const z = range.centerZ + Math.sin(angle) * radii[layer];
         positions.push(x, heights[layer], z);
-        const shade = layer === 1 ? 0.88 + wave * 0.28 : 0.72 + wave * 0.16;
-        colors.push(baseColor.r * shade, baseColor.g * shade, baseColor.b * shade);
+        let c = baseColor.clone();
+        if (layer === 0 || layer === 4) {
+          c.lerp(valleyColor, 0.55);
+        } else if (layer === 2) {
+          const cliffMix = cfg.id === 'paulricard' ? Math.min(0.82, Math.max(0.18, wave * 0.95)) : (wave * 0.32);
+          c.lerp(rockColor, cliffMix);
+        } else if (cfg.id === 'paulricard' && wave > 0.62) {
+          c.lerp(rockColor, 0.36);
+        }
+        const shade = layer === 2 ? (0.94 + wave * 0.24) : (0.76 + wave * 0.18);
+        colors.push(c.r * shade, c.g * shade, c.b * shade);
       }
       if (i < segments) {
-        for (let layer = 0; layer < 2; layer++) {
-          const a = i * 3 + layer;
+        for (let layer = 0; layer < 4; layer++) {
+          const a = i * 5 + layer;
           const b = a + 1;
-          const c = (i + 1) * 3 + layer;
+          const c = (i + 1) * 5 + layer;
           const d = c + 1;
           indices.push(a, c, b, b, c, d);
         }
@@ -3691,9 +4132,9 @@ function buildFull3DCircuit() {
     const material = createScenicSurfaceMaterial(new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
-      roughness: 1.0,
+      roughness: 0.98,
       metalness: 0.0,
-      flatShading: false,
+      flatShading: cfg.id === 'paulricard',
       fog: true,
       side: THREE.DoubleSide
     }), range.noiseScale, range.noiseStrength);
@@ -3704,18 +4145,9 @@ function buildFull3DCircuit() {
     scenery.add(ridge);
   }
 
-  let boundsMinX = Infinity, boundsMaxX = -Infinity, boundsMinZ = Infinity, boundsMaxZ = -Infinity;
-  trackTable.forEach(function(sample) {
-    boundsMinX = Math.min(boundsMinX, sample.pos.x);
-    boundsMaxX = Math.max(boundsMaxX, sample.pos.x);
-    boundsMinZ = Math.min(boundsMinZ, sample.pos.z);
-    boundsMaxZ = Math.max(boundsMaxZ, sample.pos.z);
-  });
-  const sceneryCenterX = (boundsMinX + boundsMaxX) * 0.5;
-  const sceneryCenterZ = (boundsMinZ + boundsMaxZ) * 0.5;
-  cfg.hills.forEach(function(hill) {
+  cfg.hills.forEach(function(hill, hIdx) {
     const range = Object.assign({ centerX: sceneryCenterX, centerZ: sceneryCenterZ }, hill);
-    addMountainRange(range);
+    addMountainRange(range, hIdx);
   });
 
   // Végétation en strates adaptée au circuit : pins provençaux ou bois bourguignons.
@@ -3848,32 +4280,101 @@ function buildFull3DCircuit() {
   addInstances(scrubGeometry, scrubMaterial, scrubInstances, false);
   circuitWorldContainer.add(scenery);
 
-  // ==================== INFRASTRUCTURES DE CIRCUIT ====================
-  // Bâtiments, tribunes, clôtures et signalétique construits en géométrie simple
-  // et instancing pour enrichir le décor sans multiplier excessivement les draw calls.
+  // ==================== INFRASTRUCTURES, MONUMENTS & DÉCORS RÉELS PAR CIRCUIT (GÉOMÉTRIE FUSIONNÉE 60 FPS) ====================
   const circuitFacilities = new THREE.Group();
   circuitFacilities.name = cfg.title + ' - infrastructures';
   circuitWorldContainer.add(circuitFacilities);
 
-  const facilityMats = {
-    concrete: new THREE.MeshStandardMaterial({ color: 0xb9bec2, roughness: 0.88, metalness: 0.04 }),
-    white: new THREE.MeshStandardMaterial({ color: 0xe7e9e8, roughness: 0.72 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x202a34, roughness: 0.72, metalness: 0.16 }),
-    glass: new THREE.MeshStandardMaterial({ color: 0x416b82, roughness: 0.22, metalness: 0.28, transparent: true, opacity: 0.78 }),
-    red: new THREE.MeshStandardMaterial({ color: cfg.accentSecondary, roughness: 0.7 }),
-    blue: new THREE.MeshStandardMaterial({ color: cfg.accentPrimary, roughness: 0.72 }),
-    roof: new THREE.MeshStandardMaterial({ color: 0x343d46, roughness: 0.82 }),
-    seat: new THREE.MeshStandardMaterial({ color: cfg.seatColor, roughness: 0.78 })
-  };
-  const facilityBox = new THREE.BoxGeometry(1, 1, 1);
-  function addFacilityBox(parent, material, x, y, z, sx, sy, sz) {
-    const mesh = new THREE.Mesh(facilityBox, material);
-    mesh.position.set(x, y, z);
-    mesh.scale.set(sx, sy, sz);
-    mesh.castShadow = false;
-    mesh.receiveShadow = true;
-    parent.add(mesh);
-    return mesh;
+  // Batcher statique par matériau : fusionne des centaines d'éléments architecturaux en ~15 draw calls WebGL.
+  function createStaticBatcher(parentGroup) {
+    const buckets = new Map();
+    const mLocal = new THREE.Matrix4(), mWorld = new THREE.Matrix4(), mNorm = new THREE.Matrix3();
+    const qTmp = new THREE.Quaternion(), eTmp = new THREE.Euler(), pTmp = new THREE.Vector3(), sTmp = new THREE.Vector3();
+    const vTmp = new THREE.Vector3(), nTmp = new THREE.Vector3();
+    const tplBox = new THREE.BoxGeometry(1, 1, 1);
+    const tplCyl = new THREE.CylinderGeometry(1, 1, 1, 12);
+    const tplCone = new THREE.ConeGeometry(1, 1, 10);
+
+    function pushGeo(anchorMat, mat, srcGeo, x, y, z, sx, sy, sz, rx, ry, rz) {
+      if (!mat) return;
+      let b = buckets.get(mat);
+      if (!b) { b = { pos: [], norm: [], uv: [], idx: [], vCount: 0 }; buckets.set(mat, b); }
+      eTmp.set(rx || 0, ry || 0, rz || 0);
+      qTmp.setFromEuler(eTmp);
+      pTmp.set(x, y, z);
+      sTmp.set(Math.max(1e-4, Math.abs(sx)), Math.max(1e-4, Math.abs(sy)), Math.max(1e-4, Math.abs(sz)));
+      mLocal.compose(pTmp, qTmp, sTmp);
+      if (anchorMat) mWorld.multiplyMatrices(anchorMat, mLocal);
+      else mWorld.copy(mLocal);
+      mNorm.getNormalMatrix(mWorld);
+
+      const pAttr = srcGeo.attributes.position;
+      const nAttr = srcGeo.attributes.normal;
+      const uAttr = srcGeo.attributes.uv;
+      const base = b.vCount;
+      for (let i = 0; i < pAttr.count; i++) {
+        vTmp.fromBufferAttribute(pAttr, i).applyMatrix4(mWorld);
+        b.pos.push(vTmp.x, vTmp.y, vTmp.z);
+        if (nAttr) {
+          nTmp.fromBufferAttribute(nAttr, i).applyMatrix3(mNorm).normalize();
+          b.norm.push(nTmp.x, nTmp.y, nTmp.z);
+        }
+        if (uAttr) b.uv.push(uAttr.getX(i), uAttr.getY(i));
+      }
+      if (srcGeo.index) {
+        const arr = srcGeo.index.array;
+        for (let i = 0; i < arr.length; i++) b.idx.push(base + arr[i]);
+      } else {
+        for (let i = 0; i < pAttr.count; i++) b.idx.push(base + i);
+      }
+      b.vCount += pAttr.count;
+    }
+
+    return {
+      box(anchor, mat, x, y, z, sx, sy, sz, rx, ry, rz) {
+        pushGeo(anchor, mat, tplBox, x, y, z, sx, sy, sz, rx, ry, rz);
+      },
+      cyl(anchor, mat, x, y, z, r, h, rx, ry, rz) {
+        pushGeo(anchor, mat, tplCyl, x, y, z, r, h, r, rx, ry, rz);
+      },
+      arch(anchor, mat, x, y, z, halfWidth, archHeight, lengthZ) {
+        pushGeo(anchor, mat, tplCyl, x, y, z, halfWidth, lengthZ, archHeight, Math.PI * 0.5, 0, 0);
+      },
+      taperCyl(anchor, mat, x, y, z, rTop, rBot, h, rx, ry, rz) {
+        const g = new THREE.CylinderGeometry(rTop, rBot, 1, 14);
+        pushGeo(anchor, mat, g, x, y, z, 1, h, 1, rx, ry, rz);
+        g.dispose();
+      },
+      cone(anchor, mat, x, y, z, r, h, rx, ry, rz) {
+        pushGeo(anchor, mat, tplCone, x, y, z, r, h, r, rx, ry, rz);
+      },
+      flush() {
+        buckets.forEach((b, mat) => {
+          if (!b.vCount) return;
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+          if (b.norm.length) geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.norm, 3));
+          if (b.uv.length) geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+          geo.setIndex(b.idx);
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.castShadow = false;
+          mesh.receiveShadow = !mat.transparent;
+          parentGroup.add(mesh);
+        });
+        tplBox.dispose();
+        tplCyl.dispose();
+        tplCone.dispose();
+      }
+    };
+  }
+
+  const batch = createStaticBatcher(circuitFacilities);
+  function makeAnchorMatrix(t, side, offset, extraYaw) {
+    const sample = getTrackSampleAtT(t);
+    const pos = sample.pos.clone().addScaledVector(sample.right, side * offset);
+    const m = new THREE.Matrix4();
+    m.compose(pos, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, sample.heading + (extraYaw || 0), 0)), new THREE.Vector3(1, 1, 1));
+    return { matrix: m, pos, sample };
   }
   function makeTracksideGroup(t, side, offset) {
     const sample = getTrackSampleAtT(t);
@@ -3884,192 +4385,640 @@ function buildFull3DCircuit() {
     return group;
   }
 
-  // Complexe des stands sur la ligne droite principale : garages, étage vitré,
-  // bandeau coloré, auvents et tour de contrôle orientés automatiquement vers la piste.
-  {
-    const pitDir = -cfg.pit.side;
-    const pit = makeTracksideGroup(cfg.pit.t, cfg.pit.side, cfg.pit.offset);
-    addFacilityBox(pit, facilityMats.concrete, 0, 2.4, 0, 25, 4.8, 142);
-    addFacilityBox(pit, facilityMats.white, 0, 5.25, 0, 25.8, 1.0, 143);
-    addFacilityBox(pit, facilityMats.roof, 0, 5.95, 0, 27.2, 0.42, 146);
-    // Façade vitrée tournée vers la piste.
-    addFacilityBox(pit, facilityMats.glass, pitDir * 12.58, 3.25, 0, 0.18, 2.45, 135);
-    addFacilityBox(pit, facilityMats.blue, pitDir * 12.72, 1.1, 0, 0.24, 0.34, 140);
-    addFacilityBox(pit, facilityMats.red, pitDir * 12.74, 5.0, 0, 0.26, 0.34, 140);
-    // Portes de garages et séparations répétées.
-    for (let i = 0; i < 12; i++) {
-      const z = -61 + i * 11.1;
-      addFacilityBox(pit, facilityMats.dark, pitDir * 12.66, 1.85, z, 0.22, 2.8, 8.8);
-      addFacilityBox(pit, facilityMats.white, pitDir * 12.81, 3.32, z, 0.08, 0.10, 8.8);
-    }
-    // Étage supérieur et verrière panoramique.
-    addFacilityBox(pit, facilityMats.white, pitDir * -1.0, 7.25, 0, 22.5, 2.0, 112);
-    addFacilityBox(pit, facilityMats.glass, pitDir * 10.35, 7.3, 0, 0.16, 1.35, 105);
-    addFacilityBox(pit, facilityMats.roof, pitDir * -1.0, 8.35, 0, 24, 0.35, 116);
-    // Auvent côté piste + rampe LED nocturne des stands.
-    addFacilityBox(pit, facilityMats.dark, pitDir * 15.1, 5.2, 0, 5.0, 0.28, 139);
-    const pitLedMat = new THREE.MeshBasicMaterial({ color: 0xfff3d6, transparent: true, opacity: 0 });
-    activeNightCircuitMats.push(pitLedMat);
-    addFacilityBox(pit, pitLedMat, pitDir * 15.6, 5.02, 0, 0.45, 0.14, 134);
-    addFacilityBox(pit, pitLedMat, pitDir * 10.55, 7.3, 0, 0.08, 0.72, 102);
-    for (let i = 0; i < 8; i++) {
-      const z = -63 + i * 18;
-      const column = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 5.1, 7), facilityMats.dark);
-      column.position.set(pitDir * 16.9, 2.55, z);
-      pit.add(column);
-    }
-    // Tour de contrôle attenante aux stands.
-    const tower = new THREE.Group();
-    tower.position.set(pitDir * -10, 0, -72);
-    pit.add(tower);
-    addFacilityBox(tower, facilityMats.concrete, 0, 7.2, 0, 12, 14.4, 14);
-    addFacilityBox(tower, facilityMats.glass, 0, 13.0, 0, 12.2, 3.0, 14.2);
-    addFacilityBox(tower, facilityMats.roof, 0, 14.8, 0, 13, 0.5, 15);
-    addFacilityBox(tower, facilityMats.red, 0, 5.0, 7.15, 12.1, 0.55, 0.18);
-  }
+  const pitLedMat = new THREE.MeshBasicMaterial({ color: 0xfff3d6, transparent: true, opacity: 0 });
+  pitLedMat.userData = { nightOpacity: 0.96, goldenOpacity: 0.35 };
+  activeNightCircuitMats.push(pitLedMat);
 
-  // Grande tribune en gradins ouverts face piste : aucun mur devant, gradins en béton étagés, sièges instanciés et toiture en porte-à-faux.
-  {
-    const standDir = cfg.grandstand.side;
-    const stand = makeTracksideGroup(cfg.grandstand.t, cfg.grandstand.side, cfg.grandstand.offset);
-    addFacilityBox(stand, facilityMats.concrete, 0, 0.45, 0, 34, 0.9, 112);
-    // Gradins étagés en béton sous les 9 rangées de sièges (vue totalement dégagée côté piste)
-    for (let row = 0; row < 9; row++) {
-      const riserH = 1.0 + row * 1.22;
-      addFacilityBox(stand, facilityMats.concrete, standDir * (-14.8 + row * 3.55), riserH * 0.5, 0, 3.55, riserH, 112);
+  const floodLedMat = new THREE.MeshBasicMaterial({ color: 0xf0f8ff, transparent: true, opacity: 0 });
+  floodLedMat.userData = { nightOpacity: 0.98, goldenOpacity: 0.30 };
+  activeNightCircuitMats.push(floodLedMat);
+
+  const warmFestiveLedMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0 });
+  warmFestiveLedMat.userData = { nightOpacity: 0.98, goldenOpacity: 0.72 };
+  activeNightCircuitMats.push(warmFestiveLedMat);
+
+  const cyanFestiveLedMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0 });
+  cyanFestiveLedMat.userData = { nightOpacity: 0.95, goldenOpacity: 0.65 };
+  activeNightCircuitMats.push(cyanFestiveLedMat);
+
+  const facilityMats = {
+    concrete: new THREE.MeshStandardMaterial({ color: 0xbac0c6, roughness: 0.88, metalness: 0.04 }),
+    warmStone: new THREE.MeshStandardMaterial({ color: 0xc9b99b, roughness: 0.90, metalness: 0.02 }),
+    white: new THREE.MeshStandardMaterial({ color: 0xf1f4f6, roughness: 0.62, metalness: 0.08 }),
+    silver: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.38, metalness: 0.62 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x1e2631, roughness: 0.66, metalness: 0.24 }),
+    asphalt: new THREE.MeshStandardMaterial({ color: 0x222730, roughness: 0.92, metalness: 0.02 }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x2c5670, roughness: 0.16, metalness: 0.38, transparent: true, opacity: 0.80 }),
+    red: new THREE.MeshStandardMaterial({ color: cfg.accentSecondary, roughness: 0.58, metalness: 0.10 }),
+    blue: new THREE.MeshStandardMaterial({ color: cfg.accentPrimary, roughness: 0.58, metalness: 0.12 }),
+    acoGreen: new THREE.MeshStandardMaterial({ color: 0x0b5339, roughness: 0.56, metalness: 0.12 }),
+    yellow: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.48, metalness: 0.10 }),
+    orange: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.64, metalness: 0.06 }),
+    terracotta: new THREE.MeshStandardMaterial({ color: 0x9a4a35, roughness: 0.84, metalness: 0.03 }),
+    roof: new THREE.MeshStandardMaterial({ color: 0x333c46, roughness: 0.78, metalness: 0.18 }),
+    seat: new THREE.MeshStandardMaterial({ color: cfg.seatColor, roughness: 0.76 }),
+    beaconRed: new THREE.MeshBasicMaterial({ color: 0xff2a2a }),
+    flagGreen: new THREE.MeshBasicMaterial({ color: 0x22c55e }),
+    screenGlow: new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+  };
+
+  // Helper : tribune ouverte réaliste (gradins béton étagés, sièges instanciés, toiture à fermes métalliques sans poteau devant)
+  function buildOpenGrandstand(t, side, offset, lengthZ, numRows, roofMatOverride, accentMatOverride) {
+    const anch = makeAnchorMatrix(t, side, offset).matrix;
+    const standDir = side;
+    const depthX = numRows * 3.45 + 3.0;
+    const rMat = roofMatOverride || facilityMats.roof;
+    const aMat = accentMatOverride || facilityMats.blue;
+    batch.box(anch, facilityMats.concrete, 0, 0.45, 0, depthX, 0.9, lengthZ);
+    for (let row = 0; row < numRows; row++) {
+      const riserH = 1.0 + row * 1.18;
+      const rx = standDir * (-depthX * 0.5 + 2.0 + row * 3.45);
+      batch.box(anch, facilityMats.concrete, rx, riserH * 0.5, 0, 3.45, riserH, lengthZ);
     }
-    // Bandeau coloré discret en pied de tribune côté piste (0,45 m de haut uniquement, ne masque jamais les gradins)
-    addFacilityBox(stand, facilityMats.blue, -standDir * 16.75, 0.68, 0, 0.35, 0.45, 112);
-    // Toiture en porte-à-faux et mur coupe-vent UNIQUEMENT à l'arrière (derrière la rangée haute)
-    addFacilityBox(stand, facilityMats.roof, 0, 13.7, 0, 39, 0.8, 120);
-    addFacilityBox(stand, facilityMats.dark, standDir * 17.5, 7.0, 0, 0.8, 13.5, 116);
-    const seatGeo = new THREE.BoxGeometry(1.05, 0.48, 1.35);
-    const seats = new THREE.InstancedMesh(seatGeo, facilityMats.seat, 9 * 46);
+    const topH = 1.6 + numRows * 1.18;
+    batch.box(anch, aMat, -standDir * (depthX * 0.5 - 0.22), 0.68, 0, 0.36, 0.46, lengthZ);
+    batch.box(anch, rMat, 0, topH + 1.5, 0, depthX + 5.0, 0.65, lengthZ + 6);
+    batch.box(anch, aMat, -standDir * ((depthX + 5.0) * 0.5), topH + 1.52, 0, 0.42, 0.72, lengthZ + 6.2);
+    batch.box(anch, facilityMats.dark, standDir * (depthX * 0.5 + 0.4), (topH + 1.2) * 0.5, 0, 0.75, topH + 1.2, lengthZ + 2);
+    const nPosts = Math.max(3, Math.round(lengthZ / 20));
+    for (let i = 0; i < nPosts; i++) {
+      const zPost = -lengthZ * 0.48 + (i / (nPosts - 1)) * lengthZ * 0.96;
+      batch.box(anch, facilityMats.dark, standDir * (depthX * 0.5 - 0.3), (topH + 1.2) * 0.5, zPost, 0.62, topH + 1.2, 0.62);
+      batch.box(anch, facilityMats.silver, 0, topH + 1.05, zPost, depthX + 3.2, 0.48, 0.48);
+    }
+    batch.box(anch, aMat, 0, 1.2, lengthZ * 0.5 + 0.8, depthX + 1, 1.5, 1.6);
+    batch.box(anch, aMat, 0, 1.2, -lengthZ * 0.5 - 0.8, depthX + 1, 1.5, 1.6);
+
+    const cols = Math.floor((lengthZ - 5) / 2.35);
+    const standGrp = makeTracksideGroup(t, side, offset);
+    const seatGeo = new THREE.BoxGeometry(1.02, 0.46, 1.32);
+    const seats = new THREE.InstancedMesh(seatGeo, facilityMats.seat, numRows * cols);
     const dummy = new THREE.Object3D();
-    let seatIndex = 0;
-    for (let row = 0; row < 9; row++) {
-      for (let col = 0; col < 46; col++) {
-        dummy.position.set(standDir * (-14.8 + row * 3.55), 1.25 + row * 1.22, -53 + col * 2.35);
-        dummy.rotation.set(0, 0, 0);
+    let si = 0;
+    for (let row = 0; row < numRows; row++) {
+      const rx = standDir * (-depthX * 0.5 + 2.0 + row * 3.45);
+      const ry = 1.22 + row * 1.18;
+      for (let col = 0; col < cols; col++) {
+        dummy.position.set(rx, ry, -lengthZ * 0.5 + 3.2 + col * 2.35);
         dummy.updateMatrix();
-        seats.setMatrixAt(seatIndex++, dummy.matrix);
+        seats.setMatrixAt(si++, dummy.matrix);
       }
     }
-    seats.count = seatIndex;
+    seats.count = si;
     seats.instanceMatrix.needsUpdate = true;
-    stand.add(seats);
-    // Poteaux porteurs uniquement à l'arrière et aux extrémités latérales (zéro poteau devant la tribune)
-    for (let i = 0; i < 6; i++) {
-      const zPost = -54 + i * 21.6;
-      const rearPost = new THREE.Mesh(new THREE.BoxGeometry(0.65, 13.2, 0.65), facilityMats.dark);
-      rearPost.position.set(standDir * 16.6, 7.0, zPost);
-      stand.add(rearPost);
-      const roofTruss = new THREE.Mesh(new THREE.BoxGeometry(36, 0.55, 0.55), facilityMats.dark);
-      roofTruss.position.set(0, 13.15, zPost);
-      stand.add(roofTruss);
-    }
-    addFacilityBox(stand, facilityMats.blue, 0, 1.2, 57, 35, 1.5, 2.0);
-    addFacilityBox(stand, facilityMats.blue, 0, 1.2, -57, 35, 1.5, 2.0);
+    standGrp.add(seats);
   }
 
-  // Passerelle Dunlop 3D emblématique du Circuit du Mans (arche pneu géant + bandeau jaune/bleu + LED 24H)
-  if (cfg.id === 'lemans' && Number.isFinite(cfg.dunlopBridgeT)) {
-    const bridge = makeTracksideGroup(cfg.dunlopBridgeT, 1, 0);
-    const spanRadius = 21.2;
-    const bridgeDepth = 5.4;
-    const tireArchMat = new THREE.MeshStandardMaterial({ color: 0x171b22, roughness: 0.88, metalness: 0.08 });
-    const dunlopYellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42, metalness: 0.12 });
-    const dunlopBlueMat = new THREE.MeshStandardMaterial({ color: 0x0042a6, roughness: 0.46, metalness: 0.14 });
-
-    // Piliers ancrés au-delà des glissières (dégagement total de la piste)
-    [-spanRadius, spanRadius].forEach(px => {
-      addFacilityBox(bridge, facilityMats.concrete, px, 3.2, 0, 3.4, 6.4, 7.2);
-      addFacilityBox(bridge, dunlopBlueMat, px, 6.6, 0, 3.8, 0.8, 7.6);
+  // Helper : passerelle piétonne / sponsor enjambant la piste en toute sécurité (piliers à ±22,4 m derrière les rails)
+  function buildTrackBridge(t, titleText, subText, bgHex, stripeHex) {
+    const spanX = 22.4;
+    const smp = getTrackSampleAtT(t);
+    const pL = smp.pos.clone().addScaledVector(smp.right, -spanX);
+    const pR = smp.pos.clone().addScaledVector(smp.right, spanX);
+    if (!isSceneryPointSafe(pL, halfW + 2.2, false) || !isSceneryPointSafe(pR, halfW + 2.2, false)) return;
+    const anch = makeAnchorMatrix(t, 1, 0).matrix;
+    [-spanX, spanX].forEach(px => {
+      const sgn = Math.sign(px);
+      batch.box(anch, facilityMats.concrete, px, 4.4, 0, 2.8, 8.8, 4.6);
+      batch.box(anch, facilityMats.blue, px, 8.95, 0, 3.2, 0.55, 5.0);
+      // Escalier d'accès extérieur
+      for (let st = 0; st < 5; st++) {
+        batch.box(anch, facilityMats.silver, px + sgn * (2.2 + st * 1.15), 7.6 - st * 1.5, 0, 1.3, 0.45, 2.6);
+      }
+      batch.box(anch, facilityMats.dark, px + sgn * 4.4, 3.8, 1.35, 6.2, 0.14, 0.12, 0, 0, -sgn * 0.72);
     });
+    batch.box(anch, facilityMats.white, 0, 8.65, 0, spanX * 2 + 1.8, 2.35, 3.9);
+    batch.box(anch, facilityMats.dark, 0, 9.95, 0, spanX * 2 + 2.2, 0.32, 4.3);
+    batch.box(anch, floodLedMat, 0, 7.42, 0, spanX * 1.75, 0.14, 0.65);
 
-    // Bandeau central panoramique "DUNLOP · LE MANS" des deux côtés de la passerelle
-    const dCanvas = document.createElement('canvas');
-    dCanvas.width = 1024; dCanvas.height = 256;
-    const dCtx = dCanvas.getContext('2d');
-    dCtx.fillStyle = '#facc15';
-    dCtx.fillRect(0, 0, 1024, 256);
-    dCtx.fillStyle = '#0042a6';
-    dCtx.fillRect(0, 0, 1024, 34);
-    dCtx.fillRect(0, 222, 1024, 34);
-    dCtx.fillStyle = '#0f172a';
-    dCtx.font = '900 132px Arial';
-    dCtx.textAlign = 'center';
-    dCtx.textBaseline = 'middle';
-    dCtx.fillText('DUNLOP', 512, 132);
-    const dunlopTex = new THREE.CanvasTexture(dCanvas);
-    dunlopTex.encoding = THREE.sRGBEncoding;
-    dunlopTex.anisotropy = 4;
-    const dunlopSignMat = new THREE.MeshStandardMaterial({ map: dunlopTex, roughness: 0.42, metalness: 0.08 });
+    const bCanvas = document.createElement('canvas'); bCanvas.width = 1024; bCanvas.height = 192;
+    const bCtx = bCanvas.getContext('2d');
+    bCtx.fillStyle = bgHex; bCtx.fillRect(0, 0, 1024, 192);
+    bCtx.fillStyle = stripeHex; bCtx.fillRect(0, 0, 1024, 22); bCtx.fillRect(0, 170, 1024, 22);
+    bCtx.fillStyle = '#ffffff'; bCtx.font = '900 72px Arial'; bCtx.textAlign = 'center'; bCtx.textBaseline = 'middle';
+    bCtx.fillText(titleText, 512, 82);
+    bCtx.fillStyle = '#e2e8f0'; bCtx.font = 'bold 30px Arial';
+    bCtx.fillText(subText, 512, 140);
+    const bTex = new THREE.CanvasTexture(bCanvas); bTex.encoding = THREE.sRGBEncoding; bTex.anisotropy = 4;
+    const bMat = new THREE.MeshStandardMaterial({ map: bTex, roughness: 0.45, metalness: 0.08 });
+    const brGrp = makeTracksideGroup(t, 1, 0);
+    [-1, 1].forEach(zDir => {
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(spanX * 1.86, 2.15), bMat);
+      plane.position.set(0, 8.65, zDir * 2.02);
+      if (zDir < 0) plane.rotation.y = Math.PI;
+      brGrp.add(plane);
+    });
+  }
 
-    // Arche principale en forme de pneu géant (24 segments sculptés + crampons extérieurs)
-    const archSegs = 24;
-    for (let s = 0; s < archSegs; s++) {
-      const a0 = Math.PI * (0.08 + (s / archSegs) * 0.84);
-      const a1 = Math.PI * (0.08 + ((s + 1) / archSegs) * 0.84);
-      const am = (a0 + a1) * 0.5;
-      const arcR = spanRadius * 1.03;
-      const x = Math.cos(am) * arcR;
-      const y = 3.2 + Math.sin(am) * 14.2;
-      const dx = Math.cos(a1) * arcR - Math.cos(a0) * arcR;
-      const dy = Math.sin(a1) * 14.2 - Math.sin(a0) * 14.2;
-      const segLen = Math.hypot(dx, dy) + 0.35;
-      const ang = Math.atan2(dy, dx);
+  // ==================== 1. MUR DES STANDS, GUÉRITES CHRONO & CAMIONS PADDOCK (COMMUN AUX 3 CIRCUITS) ====================
+  {
+    const pitSide = cfg.pit.side;
+    const pitWallAnch = makeAnchorMatrix(cfg.pit.t, pitSide, halfW + 1.55).matrix;
+    const pDir = -pitSide; // direction vers la piste
+    // Muret béton de pit-wall + grillage supérieur + 6 postes de chronométrage d'écuries
+    batch.box(pitWallAnch, facilityMats.concrete, 0, 0.62, 0, 0.48, 1.24, 134);
+    batch.box(pitWallAnch, facilityMats.blue, pDir * 0.25, 1.05, 0, 0.08, 0.30, 134);
+    for (let i = 0; i < 6; i++) {
+      const z = -54 + i * 21.5;
+      batch.box(pitWallAnch, facilityMats.dark, -pDir * 0.95, 1.95, z, 1.85, 2.55, 4.4);
+      batch.box(pitWallAnch, facilityMats.silver, -pDir * 0.75, 3.32, z, 2.55, 0.20, 4.8);
+      batch.box(pitWallAnch, facilityMats.screenGlow, -pDir * 1.82, 1.88, z, 0.08, 0.65, 3.2);
+    }
 
-      const segMesh = new THREE.Mesh(facilityBox, tireArchMat);
-      segMesh.position.set(x, y, 0);
-      segMesh.rotation.z = ang;
-      segMesh.scale.set(segLen, 3.1, bridgeDepth);
-      bridge.add(segMesh);
+    // Semi-remorques & motorhomes des écuries alignés dans le paddock derrière le bâtiment des stands
+    const paddockTest = getTrackSampleAtT(cfg.pit.t);
+    const paddockPos = paddockTest.pos.clone().addScaledVector(paddockTest.right, pitSide * 76);
+    if (isSceneryPointSafe(paddockPos, halfW + 30, false)) {
+      const padAnch = makeAnchorMatrix(cfg.pit.t, pitSide, 76).matrix;
+      batch.box(padAnch, facilityMats.asphalt, 0, 0.03, 0, 34, 0.06, 148);
+      const teamMats = [facilityMats.red, facilityMats.white, facilityMats.blue, facilityMats.dark, facilityMats.acoGreen, facilityMats.silver];
+      for (let k = 0; k < 8; k++) {
+        const tz = -58 + k * 16.5;
+        const tm = teamMats[k % teamMats.length];
+        // Remorque écurie + cabine tracteur + auvent latéral
+        batch.box(padAnch, facilityMats.white, 0, 2.15, tz, 13.6, 3.4, 2.65);
+        batch.box(padAnch, tm, 0, 3.25, tz, 13.68, 0.65, 2.70);
+        batch.box(padAnch, facilityMats.dark, pDir * 8.1, 1.65, tz, 2.4, 2.6, 2.5);
+        batch.box(padAnch, facilityMats.glass, pDir * 9.32, 2.15, tz, 0.08, 0.85, 2.2);
+        batch.box(padAnch, tm, 0, 3.55, tz + 3.1, 11.5, 0.12, 3.5);
+      }
+    }
+  }
 
-      // Crampons de bande de roulement sur le dessus du pneu géant
-      if (s % 2 === 0) {
-        const tread = new THREE.Mesh(facilityBox, dunlopYellowMat);
-        tread.position.set(x - Math.sin(ang) * 1.62, y + Math.cos(ang) * 1.62, 0);
-        tread.rotation.z = ang;
-        tread.scale.set(segLen * 0.65, 0.28, bridgeDepth * 0.92);
-        bridge.add(tread);
+  // ==================== 2. ARCHITECTURES EMBLÉMATIQUES PROPRES À CHAQUE CIRCUIT ====================
+  if (cfg.id === 'magnycours') {
+    // --- MAGNY-COURS : Bâtiment des stands aérodynamique tricolore + grande Tour de Contrôle ---
+    const pitDir = -cfg.pit.side;
+    const pitAnch = makeAnchorMatrix(cfg.pit.t, cfg.pit.side, cfg.pit.offset).matrix;
+    batch.box(pitAnch, facilityMats.white, 0, 2.5, 0, 25, 5.0, 146);
+    batch.box(pitAnch, facilityMats.silver, 0, 5.4, 0, 26.2, 0.95, 148);
+    // Bandeaux tricolores Bleu - Blanc - Rouge emblématiques du GP de France à Magny-Cours
+    batch.box(pitAnch, facilityMats.blue, pitDir * 13.15, 5.10, 0, 0.24, 0.34, 147);
+    batch.box(pitAnch, facilityMats.white, pitDir * 13.18, 5.44, 0, 0.24, 0.32, 147);
+    batch.box(pitAnch, facilityMats.red, pitDir * 13.15, 5.76, 0, 0.24, 0.34, 147);
+    for (let i = 0; i < 14; i++) {
+      const z = -62 + i * 9.55;
+      batch.box(pitAnch, facilityMats.dark, pitDir * 12.56, 1.9, z, 0.26, 3.0, 7.6);
+      batch.box(pitAnch, facilityMats.red, pitDir * 12.70, 3.55, z, 0.14, 0.22, 7.6);
+    }
+    // Loges VIP vitrées inclinées + casquette aérodynamique en aile d'avion
+    batch.box(pitAnch, facilityMats.white, -pitDir * 1.2, 7.4, 0, 22, 2.4, 122);
+    batch.box(pitAnch, facilityMats.glass, pitDir * 9.9, 7.4, 0, 0.24, 1.95, 118);
+    batch.box(pitAnch, facilityMats.silver, pitDir * 1.5, 8.85, 0, 28, 0.42, 128);
+    batch.box(pitAnch, facilityMats.dark, pitDir * 15.2, 5.15, 0, 5.2, 0.26, 143);
+    batch.box(pitAnch, pitLedMat, pitDir * 15.7, 4.98, 0, 0.48, 0.14, 138);
+    batch.box(pitAnch, pitLedMat, pitDir * 10.1, 7.4, 0, 0.10, 0.85, 114);
+    for (let i = 0; i < 9; i++) {
+      batch.cyl(pitAnch, facilityMats.silver, pitDir * 17.1, 2.55, -64 + i * 16, 0.16, 5.1);
+    }
+    // Tour de Contrôle haute de Magny-Cours (fût béton/argent + vigie panoramique octogonale + mât radio)
+    batch.box(pitAnch, facilityMats.white, -pitDir * 8.5, 10.5, -74, 11.5, 21.0, 12.5);
+    batch.box(pitAnch, facilityMats.blue, -pitDir * 8.5, 16.5, -74, 12.0, 0.8, 13.0);
+    batch.cyl(pitAnch, facilityMats.glass, -pitDir * 7.2, 22.4, -74, 7.8, 3.4);
+    batch.cyl(pitAnch, facilityMats.silver, -pitDir * 7.2, 24.4, -74, 8.6, 0.65);
+    batch.cyl(pitAnch, facilityMats.silver, -pitDir * 7.2, 28.0, -74, 0.14, 6.8);
+    batch.box(pitAnch, facilityMats.beaconRed, -pitDir * 7.2, 31.5, -74, 0.36, 0.36, 0.36);
+
+    // Tribune principale face aux stands + Grande Tribune de l'Épingle d'Adélaïde
+    buildOpenGrandstand(cfg.grandstand.t, cfg.grandstand.side, cfg.grandstand.offset, 116, 9, facilityMats.roof, facilityMats.red);
+    buildOpenGrandstand(0.496, -1, 48, 76, 8, facilityMats.white, facilityMats.blue);
+
+    // Passerelles emblématiques Estoril & Lycée
+    buildTrackBridge(0.112, 'MAGNY-COURS', 'GRAND PRIX · ESTORIL', '#164e87', '#c52d36');
+    buildTrackBridge(0.912, 'NEVERS · NIÈVRE', 'TECHNOPOLE MAGNY-COURS', '#111827', '#c52d36');
+
+    // Le vrai Château d'Eau de Magny-Cours à l'extérieur du Virage 14 ("Château d'Eau", t ≈ 0.852)
+    {
+      const wt = makeAnchorMatrix(0.852, -1, 78);
+      if (isSceneryPointSafe(wt.pos, halfW + 32, false)) {
+        batch.taperCyl(wt.matrix, facilityMats.concrete, 0, 11.0, 0, 2.7, 3.3, 22.0);
+        batch.taperCyl(wt.matrix, facilityMats.white, 0, 24.8, 0, 7.2, 2.8, 6.2);
+        batch.cyl(wt.matrix, facilityMats.blue, 0, 28.6, 0, 7.25, 1.8);
+        batch.cone(wt.matrix, facilityMats.silver, 0, 31.0, 0, 7.5, 3.0);
+        batch.box(wt.matrix, facilityMats.beaconRed, 0, 32.8, 0, 0.42, 0.42, 0.42);
       }
     }
 
-    // Tablier piéton + enseignes DUNLOP avant/arrière bien haut au-dessus des voitures (y = 10,8 m)
-    addFacilityBox(bridge, dunlopBlueMat, 0, 10.6, 0, spanRadius * 1.88, 3.5, bridgeDepth * 0.84);
-    addFacilityBox(bridge, dunlopYellowMat, 0, 12.5, 0, spanRadius * 1.90, 0.42, bridgeDepth * 0.90);
-    [-1, 1].forEach(zDir => {
-      const banner = new THREE.Mesh(new THREE.PlaneGeometry(spanRadius * 1.56, 3.1), dunlopSignMat);
-      banner.position.set(0, 10.6, zDir * (bridgeDepth * 0.43 + 0.08));
-      if (zDir < 0) banner.rotation.y = Math.PI;
-      bridge.add(banner);
+    // Technopole de Magny-Cours & Complexe du Lycée (extérieur Secteur 3) + Fermes & silos du Bocage Nivernais (extérieur Ligne droite du Golf)
+    [
+      { t: 0.895, off: 88, w: 26, l: 44, h: 8.5, roofM: facilityMats.blue },
+      { t: 0.928, off: 94, w: 24, l: 38, h: 7.5, roofM: facilityMats.silver },
+      { t: 0.255, off: 108, w: 18, l: 32, h: 6.4, farm: true },
+      { t: 0.345, off: 118, w: 20, l: 36, h: 6.8, farm: true },
+      { t: 0.425, off: 104, w: 16, l: 28, h: 6.0, farm: true }
+    ].forEach(b => {
+      const a = makeAnchorMatrix(b.t, -1, b.off, b.farm ? 0.35 : 0);
+      if (!isSceneryPointSafe(a.pos, halfW + 36, false)) return;
+      if (b.farm) {
+        // Corps de ferme bourguignon en pierre ocre + toit tuiles + silos agricoles
+        batch.box(a.matrix, facilityMats.warmStone, 0, b.h * 0.5, 0, b.w, b.h, b.l);
+        batch.box(a.matrix, facilityMats.terracotta, 0, b.h + 1.4, 0, b.w + 1.4, 2.8, b.l + 1.2);
+        batch.cyl(a.matrix, facilityMats.silver, b.w * 0.72, 6.5, -b.l * 0.3, 2.6, 13.0);
+        batch.cone(a.matrix, facilityMats.silver, b.w * 0.72, 14.2, -b.l * 0.3, 2.7, 2.4);
+        batch.cyl(a.matrix, facilityMats.silver, b.w * 0.72, 6.0, -b.l * 0.3 + 6.2, 2.4, 12.0);
+        batch.cone(a.matrix, facilityMats.silver, b.w * 0.72, 13.1, -b.l * 0.3 + 6.2, 2.5, 2.2);
+      } else {
+        // Hall d'essais de la Technopole
+        batch.box(a.matrix, facilityMats.silver, 0, b.h * 0.5, 0, b.w, b.h, b.l);
+        batch.box(a.matrix, facilityMats.glass, b.w * 0.51, b.h * 0.58, 0, 0.2, 2.6, b.l * 0.84);
+        batch.box(a.matrix, b.roofM, 0, b.h + 0.35, 0, b.w + 0.8, 0.7, b.l + 0.8);
+      }
     });
 
-    // Rampe LED nocturne sous la passerelle Dunlop pour la Nuit 24H
-    const dunlopLedMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0 });
-    activeNightCircuitMats.push(dunlopLedMat);
-    addFacilityBox(bridge, dunlopLedMat, 0, 8.75, 0, spanRadius * 1.68, 0.16, 0.85);
+    // Haies vives du Bocage Nivernais autour des prés extérieurs
+    {
+      const hedgeGeo = new THREE.BoxGeometry(2.6, 2.3, 11.5);
+      const hedgeMat = createFoliageMaterial();
+      const hedges = [];
+      const hDum = new THREE.Object3D();
+      for (let i = 0; i < trackTable.length; i += 16) {
+        const s = trackTable[i];
+        const dist = 74 + rand(i * 19 + 7) * 95;
+        const pos = s.pos.clone().addScaledVector(s.right, -dist);
+        if (!isSceneryPointSafe(pos, halfW + 35, true)) continue;
+        hDum.position.set(pos.x, 1.1, pos.z);
+        hDum.rotation.set(0, s.heading + (i % 32 === 0 ? 0 : Math.PI * 0.5), 0);
+        hDum.updateMatrix();
+        hedges.push({ matrix: hDum.matrix.clone(), color: new THREE.Color(0x2d5424).convertSRGBToLinear() });
+      }
+      addInstances(hedgeGeo, hedgeMat, hedges, false);
+    }
+
+  } else if (cfg.id === 'paulricard') {
+    // --- PAUL RICARD (LE CASTELLET) : Stands HTTT modernes + Tour Chrono + Aéroport du Castellet + Palmiers & Pins Parasols ---
+    const pitDir = -cfg.pit.side;
+    const pitAnch = makeAnchorMatrix(cfg.pit.t, cfg.pit.side, cfg.pit.offset).matrix;
+    batch.box(pitAnch, facilityMats.white, 0, 2.5, 0, 26, 5.0, 148);
+    // Brise-soleil horizontaux bleu électrique & rouge HTTT
+    batch.box(pitAnch, facilityMats.blue, pitDir * 13.15, 4.95, 0, 0.32, 0.45, 149);
+    batch.box(pitAnch, facilityMats.red, pitDir * 13.18, 5.50, 0, 0.32, 0.36, 149);
+    batch.box(pitAnch, facilityMats.white, 0, 6.0, 0, 27.4, 0.55, 150);
+    for (let i = 0; i < 14; i++) {
+      const z = -62 + i * 9.55;
+      batch.box(pitAnch, facilityMats.dark, pitDir * 13.05, 1.9, z, 0.26, 3.0, 7.6);
+      batch.box(pitAnch, facilityMats.blue, pitDir * 13.16, 3.52, z, 0.14, 0.20, 7.6);
+    }
+    // Terrasse VIP vitrée + voiles d'ombrage blanches tendues méditerranéennes sur le toit
+    batch.box(pitAnch, facilityMats.white, -pitDir * 0.8, 7.5, 0, 21.5, 2.5, 118);
+    batch.box(pitAnch, facilityMats.glass, pitDir * 10.05, 7.5, 0, 0.24, 2.1, 114);
+    for (let k = -2; k <= 2; k++) {
+      batch.cone(pitAnch, facilityMats.white, pitDir * 1.2, 9.9, k * 23, 10.5, 2.2);
+      batch.cyl(pitAnch, facilityMats.silver, pitDir * 1.2, 9.6, k * 23, 0.14, 3.0);
+    }
+    batch.box(pitAnch, facilityMats.dark, pitDir * 15.4, 5.1, 0, 5.0, 0.24, 144);
+    batch.box(pitAnch, pitLedMat, pitDir * 15.8, 4.95, 0, 0.48, 0.14, 140);
+    batch.box(pitAnch, pitLedMat, pitDir * 10.2, 7.5, 0, 0.10, 0.85, 110);
+
+    // LA TOUR CHRONO emblématique du Paul Ricard (totem blanc/bleu de 29 m + colonne LED de classement)
+    batch.cyl(pitAnch, facilityMats.white, pitDir * 8.5, 14.2, 82, 3.2, 28.4);
+    batch.box(pitAnch, facilityMats.blue, pitDir * 8.5, 14.2, 82, 6.8, 28.0, 1.4);
+    batch.box(pitAnch, facilityMats.red, pitDir * 8.5, 27.6, 82, 7.1, 1.1, 7.1);
+    batch.cyl(pitAnch, facilityMats.glass, pitDir * 8.5, 24.5, 82, 3.55, 3.4);
+    batch.box(pitAnch, facilityMats.dark, pitDir * 11.95, 13.5, 82, 0.35, 19.5, 2.3);
+    for (let r = 0; r < 6; r++) {
+      batch.box(pitAnch, r === 0 ? facilityMats.red : pitLedMat, pitDir * 12.18, 21.2 - r * 3.0, 82, 0.08, 1.45, 1.75);
+    }
+    batch.box(pitAnch, facilityMats.beaconRed, pitDir * 8.5, 29.8, 82, 0.42, 0.42, 0.42);
+
+    // Grande tribune principale du Castellet + Passerelle Mistral HTTT
+    buildOpenGrandstand(cfg.grandstand.t, cfg.grandstand.side, cfg.grandstand.offset, 114, 9, facilityMats.white, facilityMats.blue);
+    buildTrackBridge(0.455, 'PAUL RICARD', 'LE CASTELLET · MISTRAL', '#0f294a', '#0072ce');
+
+    // AÉROPORT INTERNATIONAL DU CASTELLET (longeant l'extérieur de la ligne droite du Mistral / Signes, t ≈ 0.635)
+    {
+      const air = makeAnchorMatrix(0.635, -1, 122);
+      if (isSceneryPointSafe(air.pos, halfW + 52, false)) {
+        // Piste d'atterrissage en asphalte (230 m × 24 m) + marquages blancs de seuil & axe + balisage LED nocturne
+        batch.box(air.matrix, facilityMats.asphalt, 0, 0.04, 0, 24, 0.08, 232);
+        for (let d = -96; d <= 96; d += 18) {
+          batch.box(air.matrix, facilityMats.white, 0, 0.09, d, 0.65, 0.02, 9.5);
+        }
+        for (let k = -3; k <= 3; k++) {
+          if (k === 0) continue;
+          batch.box(air.matrix, facilityMats.white, k * 2.6, 0.09, -104, 1.4, 0.02, 14);
+          batch.box(air.matrix, facilityMats.white, k * 2.6, 0.09,  104, 1.4, 0.02, 14);
+        }
+        for (let l = -105; l <= 105; l += 21) {
+          batch.box(air.matrix, cyanFestiveLedMat, -12.4, 0.24, l, 0.32, 0.32, 0.32);
+          batch.box(air.matrix, cyanFestiveLedMat,  12.4, 0.24, l, 0.32, 0.32, 0.32);
+        }
+        // Tarmac parking aviation + 2 grands hangars métalliques + Tour de Contrôle Aéroport
+        batch.box(air.matrix, facilityMats.concrete, -34, 0.03, 0, 42, 0.06, 175);
+        [-44, 24].forEach(hz => {
+          batch.box(air.matrix, facilityMats.silver, -46, 4.8, hz, 26, 9.6, 38);
+          batch.arch(air.matrix, facilityMats.white, -46, 9.6, hz, 13.1, 3.2, 38.2);
+          batch.box(air.matrix, facilityMats.dark, -32.9, 3.8, hz, 0.3, 7.4, 28);
+          batch.box(air.matrix, facilityMats.blue, -32.8, 8.2, hz, 0.35, 0.7, 36);
+        });
+        batch.taperCyl(air.matrix, facilityMats.white, -44, 9.5, 72, 2.4, 3.1, 19);
+        batch.taperCyl(air.matrix, facilityMats.glass, -44, 20.6, 72, 4.8, 3.2, 3.4);
+        batch.cyl(air.matrix, facilityMats.white, -44, 22.6, 72, 5.1, 0.55);
+        batch.box(air.matrix, facilityMats.beaconRed, -44, 24.5, 72, 0.45, 0.45, 0.45);
+
+        // 3 Jets privés d'affaires stationnés sur le tarmac du Castellet
+        [-68, -10, 52].forEach((jz, ji) => {
+          const jx = -24;
+          const accentM = ji % 2 === 0 ? facilityMats.blue : facilityMats.red;
+          batch.cyl(air.matrix, facilityMats.white, jx, 1.85, jz, 1.05, 13.5, Math.PI * 0.5, 0, 0);
+          batch.cone(air.matrix, facilityMats.white, jx, 1.85, jz + 8.3, 1.05, 3.2, Math.PI * 0.5, 0, 0);
+          batch.box(air.matrix, facilityMats.glass, jx, 2.32, jz + 6.9, 1.15, 0.55, 1.6);
+          batch.box(air.matrix, facilityMats.white, jx, 1.65, jz - 0.5, 14.8, 0.18, 2.6);
+          batch.box(air.matrix, accentM, jx - 7.4, 2.35, jz - 0.9, 0.16, 1.4, 1.1);
+          batch.box(air.matrix, accentM, jx + 7.4, 2.35, jz - 0.9, 0.16, 1.4, 1.1);
+          batch.box(air.matrix, accentM, jx, 3.85, jz - 6.2, 0.22, 3.4, 2.4);
+          batch.box(air.matrix, facilityMats.white, jx, 5.45, jz - 6.6, 4.8, 0.16, 1.4);
+          batch.cyl(air.matrix, facilityMats.silver, jx - 1.55, 2.35, jz - 4.4, 0.48, 2.8, Math.PI * 0.5, 0, 0);
+          batch.cyl(air.matrix, facilityMats.silver, jx + 1.55, 2.35, jz - 4.4, 0.48, 2.8, Math.PI * 0.5, 0, 0);
+        });
+      }
+    }
+
+    // Palmiers méditerranéens & Pins Parasols emblématiques du Resort Paul Ricard
+    {
+      const palmTrunkGeo = new THREE.CylinderGeometry(0.16, 0.28, 6.4, 8);
+      palmTrunkGeo.translate(0, 3.2, 0);
+      const palmFrondGeo = new THREE.BoxGeometry(0.65, 0.08, 2.9);
+      palmFrondGeo.translate(0, 0, 1.45);
+      const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5c3e, roughness: 0.92 });
+      const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x3f7a38, roughness: 0.78 });
+      const pTrunks = [], pFronds = [];
+      const dum = new THREE.Object3D();
+      const palmSpots = [0.01, 0.025, 0.04, 0.055, 0.07, 0.20, 0.22, 0.24, 0.26, 0.89, 0.91, 0.93, 0.95];
+      palmSpots.forEach((pt, idx) => {
+        [-1, 1].forEach(sd => {
+          const smp = getTrackSampleAtT(pt);
+          const pos = smp.pos.clone().addScaledVector(smp.right, sd * (sd === cfg.pit.side && pt < 0.09 ? 61 : 34));
+          if (!isSceneryPointSafe(pos, halfW + 10, false)) return;
+          const sc = 0.9 + rand(idx * 13 + sd * 7) * 0.35;
+          dum.position.set(pos.x, 0, pos.z);
+          dum.rotation.set(0, rand(idx + 5) * Math.PI * 2, 0);
+          dum.scale.setScalar(sc);
+          dum.updateMatrix();
+          pTrunks.push(dum.matrix.clone());
+          for (let f = 0; f < 7; f++) {
+            const ang = (f / 7) * Math.PI * 2 + idx * 0.4;
+            dum.position.set(pos.x, 6.25 * sc, pos.z);
+            dum.rotation.set(0.42, ang, 0);
+            dum.scale.setScalar(sc);
+            dum.updateMatrix();
+            pFronds.push(dum.matrix.clone());
+          }
+        });
+      });
+      if (pTrunks.length) {
+        const tm = new THREE.InstancedMesh(palmTrunkGeo, palmTrunkMat, pTrunks.length);
+        pTrunks.forEach((m, i) => tm.setMatrixAt(i, m)); tm.instanceMatrix.needsUpdate = true;
+        circuitFacilities.add(tm);
+        const fm = new THREE.InstancedMesh(palmFrondGeo, palmLeafMat, pFronds.length);
+        pFronds.forEach((m, i) => fm.setMatrixAt(i, m)); fm.instanceMatrix.needsUpdate = true;
+        circuitFacilities.add(fm);
+      }
+    }
+
+  } else {
+    // --- LE MANS — CIRCUIT BUGATTI : Stands Endurance ACO 24H + Module Sportif + Welcome + Grande Roue illuminée + Musée M24 + Village ---
+    const pitDir = -cfg.pit.side;
+    const pitAnch = makeAnchorMatrix(cfg.pit.t, cfg.pit.side, cfg.pit.offset).matrix;
+    // Bâtiment monumental à 3 niveaux des 24 Heures du Mans (Vert ACO #0b5339, Bleu Le Mans #0042a6 & Jaune 24H #facc15)
+    batch.box(pitAnch, facilityMats.white, 0, 2.5, 0, 26, 5.0, 156);
+    batch.box(pitAnch, facilityMats.acoGreen, pitDir * 13.12, 4.95, 0, 0.30, 0.62, 157);
+    batch.box(pitAnch, facilityMats.yellow, pitDir * 13.16, 5.42, 0, 0.32, 0.26, 157);
+    for (let i = 0; i < 16; i++) {
+      const z = -68 + i * 9.05;
+      batch.box(pitAnch, facilityMats.dark, pitDir * 13.04, 1.88, z, 0.26, 2.95, 7.2);
+      batch.box(pitAnch, facilityMats.blue, pitDir * 13.15, 3.50, z, 0.14, 0.24, 7.2);
+    }
+    // Niveau 2 & Niveau 3 : salons panoramiques vitrés en encorbellement au-dessus de la pit-lane
+    batch.box(pitAnch, facilityMats.white, pitDir * 0.6, 7.2, 0, 24.5, 2.4, 146);
+    batch.box(pitAnch, facilityMats.glass, pitDir * 12.95, 7.2, 0, 0.24, 1.95, 142);
+    batch.box(pitAnch, facilityMats.blue, pitDir * 13.05, 8.55, 0, 0.30, 0.48, 146);
+    batch.box(pitAnch, facilityMats.white, -pitDir * 1.2, 10.1, 0, 20.5, 2.2, 126);
+    batch.box(pitAnch, facilityMats.glass, pitDir * 9.15, 10.1, 0, 0.22, 1.75, 120);
+    batch.box(pitAnch, facilityMats.acoGreen, -pitDir * 1.0, 11.45, 0, 22.5, 0.50, 130);
+    batch.box(pitAnch, facilityMats.dark, pitDir * 15.5, 5.15, 0, 5.2, 0.26, 152);
+    batch.box(pitAnch, pitLedMat, pitDir * 16.0, 4.98, 0, 0.50, 0.15, 148);
+    batch.box(pitAnch, pitLedMat, pitDir * 13.1, 7.2, 0, 0.10, 0.85, 138);
+    // Module Sportif ACO à la sortie des stands
+    batch.box(pitAnch, facilityMats.white, -pitDir * 4.5, 11.5, 82, 15, 23, 16);
+    batch.box(pitAnch, facilityMats.acoGreen, -pitDir * 4.5, 22.4, 82, 15.8, 1.4, 16.8);
+    batch.box(pitAnch, facilityMats.glass, pitDir * 3.1, 18.8, 82, 0.25, 5.2, 14.2);
+    batch.box(pitAnch, facilityMats.yellow, pitDir * 3.2, 15.8, 82, 0.30, 0.45, 15.2);
+
+    // Tribunes géantes ACO de la ligne droite + Tribune Goodyear dans la montée Dunlop
+    buildOpenGrandstand(cfg.grandstand.t, cfg.grandstand.side, cfg.grandstand.offset, 128, 10, facilityMats.blue, facilityMats.yellow);
+    const gySample = getTrackSampleAtT(0.112);
+    if (isSceneryPointSafe(gySample.pos.clone().addScaledVector(gySample.right, -48), halfW + 16, false)) {
+      buildOpenGrandstand(0.112, -1, 48, 72, 7, facilityMats.acoGreen, facilityMats.yellow);
+    }
+
+    // PASSERELLE DUNLOP 3D EMBLÉMATIQUE (arche pneu géant sculpté + tours d'escaliers + enseigne DUNLOP + LED 24H)
+    if (Number.isFinite(cfg.dunlopBridgeT)) {
+      const spanRadius = 21.4;
+      const bridgeDepth = 5.4;
+      const dAnch = makeAnchorMatrix(cfg.dunlopBridgeT, 1, 0).matrix;
+      const tireArchMat = new THREE.MeshStandardMaterial({ color: 0x171b22, roughness: 0.88, metalness: 0.08 });
+      [-spanRadius, spanRadius].forEach(px => {
+        const sgn = Math.sign(px);
+        batch.box(dAnch, facilityMats.concrete, px, 3.4, 0, 3.5, 6.8, 7.2);
+        batch.box(dAnch, facilityMats.blue, px, 7.0, 0, 3.9, 0.8, 7.6);
+        for (let st = 0; st < 4; st++) {
+          batch.box(dAnch, facilityMats.silver, px + sgn * (2.6 + st * 1.2), 5.8 - st * 1.35, 0, 1.4, 0.42, 3.0);
+        }
+      });
+      const archSegs = 24;
+      for (let s = 0; s < archSegs; s++) {
+        const a0 = Math.PI * (0.08 + (s / archSegs) * 0.84);
+        const a1 = Math.PI * (0.08 + ((s + 1) / archSegs) * 0.84);
+        const am = (a0 + a1) * 0.5;
+        const arcR = spanRadius * 1.03;
+        const x = Math.cos(am) * arcR;
+        const y = 3.2 + Math.sin(am) * 14.2;
+        const dx = Math.cos(a1) * arcR - Math.cos(a0) * arcR;
+        const dy = Math.sin(a1) * 14.2 - Math.sin(a0) * 14.2;
+        const segLen = Math.hypot(dx, dy) + 0.35;
+        const ang = Math.atan2(dy, dx);
+        batch.box(dAnch, tireArchMat, x, y, 0, segLen, 3.1, bridgeDepth, 0, 0, ang);
+        if (s % 2 === 0) {
+          batch.box(dAnch, facilityMats.yellow, x - Math.sin(ang) * 1.62, y + Math.cos(ang) * 1.62, 0, segLen * 0.65, 0.28, bridgeDepth * 0.92, 0, 0, ang);
+        }
+      }
+      batch.box(dAnch, facilityMats.blue, 0, 10.6, 0, spanRadius * 1.88, 3.5, bridgeDepth * 0.84);
+      batch.box(dAnch, facilityMats.yellow, 0, 12.5, 0, spanRadius * 1.90, 0.42, bridgeDepth * 0.90);
+      batch.box(dAnch, warmFestiveLedMat, 0, 8.75, 0, spanRadius * 1.68, 0.18, 0.90);
+
+      const dCanvas = document.createElement('canvas'); dCanvas.width = 1024; dCanvas.height = 256;
+      const dCtx = dCanvas.getContext('2d');
+      dCtx.fillStyle = '#facc15'; dCtx.fillRect(0, 0, 1024, 256);
+      dCtx.fillStyle = '#0042a6'; dCtx.fillRect(0, 0, 1024, 34); dCtx.fillRect(0, 222, 1024, 34);
+      dCtx.fillStyle = '#0f172a'; dCtx.font = '900 132px Arial'; dCtx.textAlign = 'center'; dCtx.textBaseline = 'middle';
+      dCtx.fillText('DUNLOP', 512, 132);
+      const dunlopTex = new THREE.CanvasTexture(dCanvas); dunlopTex.encoding = THREE.sRGBEncoding; dunlopTex.anisotropy = 4;
+      const dunlopSignMat = new THREE.MeshStandardMaterial({ map: dunlopTex, roughness: 0.42, metalness: 0.08 });
+      const dGrp = makeTracksideGroup(cfg.dunlopBridgeT, 1, 0);
+      [-1, 1].forEach(zDir => {
+        const banner = new THREE.Mesh(new THREE.PlaneGeometry(spanRadius * 1.56, 3.1), dunlopSignMat);
+        banner.position.set(0, 10.6, zDir * (bridgeDepth * 0.43 + 0.08));
+        if (zDir < 0) banner.rotation.y = Math.PI;
+        dGrp.add(banner);
+      });
+    }
+
+    // LA GRANDE ROUE DES 24 HEURES DU MANS (38 m de haut, illuminée au Raccordement / Chicane Ford, t ≈ 0.946)
+    {
+      const fw = makeAnchorMatrix(0.946, -1, 72, 0.35);
+      if (isSceneryPointSafe(fw.pos, halfW + 30, false)) {
+        const hubY = 22.0, wheelR = 15.8;
+        batch.box(fw.matrix, facilityMats.concrete, 0, 0.6, 0, 14, 1.2, 22);
+        // Pylônes en A de la Grande Roue
+        [-2.8, 2.8].forEach(lx => {
+          batch.cyl(fw.matrix, facilityMats.white, lx, hubY * 0.5, -5.8, 0.38, hubY + 1.5,  0.26, 0, 0);
+          batch.cyl(fw.matrix, facilityMats.white, lx, hubY * 0.5,  5.8, 0.38, hubY + 1.5, -0.26, 0, 0);
+        });
+        batch.cyl(fw.matrix, facilityMats.blue, 0, hubY, 0, 1.35, 7.2, 0, 0, Math.PI * 0.5);
+        const spokes = 16;
+        for (let s = 0; s < spokes; s++) {
+          const a0 = (s / spokes) * Math.PI * 2;
+          const a1 = ((s + 1) / spokes) * Math.PI * 2;
+          const am = (a0 + a1) * 0.5;
+          const y0 = hubY + Math.sin(a0) * wheelR, z0 = Math.cos(a0) * wheelR;
+          const y1 = hubY + Math.sin(a1) * wheelR, z1 = Math.cos(a1) * wheelR;
+          const segL = Math.hypot(y1 - y0, z1 - z0);
+          const rimAng = Math.atan2(y1 - y0, z1 - z0);
+          [-2.1, 2.1].forEach(rx => {
+            // Double couronne extérieure + tube LED lumineux 24H
+            batch.box(fw.matrix, facilityMats.white, rx, (y0 + y1) * 0.5, (z0 + z1) * 0.5, 0.28, 0.34, segL + 0.2, -rimAng, 0, 0);
+            batch.box(fw.matrix, s % 2 === 0 ? warmFestiveLedMat : cyanFestiveLedMat, rx * 1.04, (y0 + y1) * 0.5, (z0 + z1) * 0.5, 0.16, 0.22, segL, -rimAng, 0, 0);
+            // Rayons radiaux
+            batch.box(fw.matrix, facilityMats.silver, rx, hubY + Math.sin(a0) * wheelR * 0.5, Math.cos(a0) * wheelR * 0.5, 0.12, 0.14, wheelR, -a0, 0, 0);
+          });
+          // Nacelles passagers suspendues verticalement
+          const cabMat = s % 3 === 0 ? facilityMats.blue : s % 3 === 1 ? facilityMats.yellow : facilityMats.red;
+          batch.box(fw.matrix, cabMat, 0, hubY + Math.sin(am) * wheelR - 1.15, Math.cos(am) * wheelR, 3.2, 2.0, 1.9);
+          batch.box(fw.matrix, facilityMats.glass, 0, hubY + Math.sin(am) * wheelR - 0.95, Math.cos(am) * wheelR, 3.26, 0.85, 1.95);
+        }
+      }
+    }
+
+    // Musée des 24 Heures du Mans (M24) & Village / Camping Endurance (tentes blanches pointues & camping-cars le long du Chemin aux Bœufs)
+    {
+      const mus = makeAnchorMatrix(0.168, -1, 88);
+      if (isSceneryPointSafe(mus.pos, halfW + 38, false)) {
+        batch.box(mus.matrix, facilityMats.white, 0, 4.2, 0, 28, 8.4, 68);
+        batch.box(mus.matrix, facilityMats.glass, 14.1, 4.0, 0, 0.24, 5.8, 54);
+        batch.box(mus.matrix, facilityMats.blue, 0, 8.7, 0, 30, 0.75, 72);
+        batch.box(mus.matrix, facilityMats.yellow, 14.3, 7.6, 0, 0.30, 0.55, 68);
+        // Totem M24 Musée des 24 Heures
+        batch.box(mus.matrix, facilityMats.blue, 18, 7.5, -28, 2.2, 15, 3.6);
+        batch.box(mus.matrix, facilityMats.yellow, 18, 14.2, -28, 2.4, 1.4, 3.8);
+      }
+      const camp = makeAnchorMatrix(0.655, -1, 68);
+      if (isSceneryPointSafe(camp.pos, halfW + 30, false)) {
+        for (let k = -4; k <= 4; k++) {
+          const cz = k * 14.5;
+          // Pavillons pointus blancs du Village 24H + camping-cars spectateurs
+          batch.box(camp.matrix, facilityMats.white, 0, 1.8, cz, 8.5, 3.6, 8.5);
+          batch.cone(camp.matrix, facilityMats.white, 0, 5.0, cz, 6.2, 2.8);
+          batch.box(camp.matrix, k % 2 === 0 ? facilityMats.blue : facilityMats.acoGreen, 4.3, 3.3, cz, 0.18, 0.45, 8.5);
+          batch.box(camp.matrix, facilityMats.white, -14, 1.45, cz + 3, 7.2, 2.7, 2.5);
+          batch.box(camp.matrix, facilityMats.glass, -10.35, 1.9, cz + 3, 0.1, 0.8, 2.1);
+        }
+      }
+    }
   }
 
-  // Tribunes secondaires compactes (entièrement ouvertes côté piste) à proximité des zones spectateurs.
+  // ==================== 3. TRIBUNES SECONDAIRES, MÂTS D'ÉCLAIRAGE 24H, POSTES COMMISSAIRES & ÉCRANS GÉANTS ====================
   cfg.miniGrandstands.forEach(item => {
+    // Sur Magny-Cours, t=0.495 est déjà remplacé par la grande Tribune d'Adélaïde
+    if (cfg.id === 'magnycours' && Math.abs(item.t - 0.495) < 0.01) return;
     const sample = getTrackSampleAtT(item.t);
     const candidate = sample.pos.clone().addScaledVector(sample.right, item.side * item.offset);
-    if (!isSceneryPointSafe(candidate, halfW + 14, false)) return;
-    const mini = makeTracksideGroup(item.t, item.side, item.offset);
-    addFacilityBox(mini, facilityMats.concrete, 0, 0.35, 0, 24, 0.7, 48);
-    for (let row = 0; row < 5; row++) {
-      addFacilityBox(mini, facilityMats.blue, item.side * (-9 + row * 4.4), 0.85 + row * 0.85, 0, 3.9, 0.65, 44);
-    }
-    addFacilityBox(mini, facilityMats.roof, 0, 6.2, 0, 27, 0.45, 52);
-    [-22, 0, 22].forEach(z => {
-      addFacilityBox(mini, facilityMats.dark, item.side * 12.2, 3.1, z, 0.5, 6.2, 0.5);
-    });
+    if (!isSceneryPointSafe(candidate, halfW + 15, false)) return;
+    buildOpenGrandstand(item.t, item.side, item.offset, 48, 5, facilityMats.roof, facilityMats.blue);
   });
 
-  // Clôtures grillagées de sécurité : poteaux instanciés et trois lisses continues
-  // de chaque côté, positionnées derrière les glissières sans repli dans les épingles.
+  // 16 Mâts projecteurs de stade / endurance 24H (22 m de haut, illuminés la nuit et sous la pluie)
+  for (let m = 0; m < 16; m++) {
+    const mt = (0.02 + m * 0.0625) % 1;
+    let mSide = -1;
+    const s = getTrackSampleAtT(mt);
+    let mPos = s.pos.clone().addScaledVector(s.right, mSide * 29.5);
+    if (!isSceneryPointSafe(mPos, halfW + 6.5, false)) {
+      mSide = 1;
+      mPos = s.pos.clone().addScaledVector(s.right, mSide * 29.5);
+    }
+    if (!isSceneryPointSafe(mPos, halfW + 6.5, false)) continue;
+    const ma = makeAnchorMatrix(mt, mSide, 29.5).matrix;
+    const aim = -mSide;
+    batch.box(ma, facilityMats.concrete, 0, 0.6, 0, 1.4, 1.2, 1.4);
+    batch.cyl(ma, facilityMats.silver, 0, 11.2, 0, 0.24, 21.5);
+    batch.box(ma, facilityMats.dark, aim * 0.9, 21.8, 0, 1.2, 1.45, 4.8, 0, 0, -aim * 0.32);
+    batch.box(ma, floodLedMat, aim * 1.45, 21.55, 0, 0.16, 1.25, 4.5, 0, 0, -aim * 0.32);
+  }
+
+  // 10 Postes de commissaires FIA (chicane orange sécurité, guérite blanche & panneau drapeau numérique LED)
+  for (let p = 0; p < 10; p++) {
+    const pt = (0.085 + p * 0.095) % 0.98;
+    const s = getTrackSampleAtT(pt);
+    let pSide = -1;
+    let pPos = s.pos.clone().addScaledVector(s.right, pSide * 22.8);
+    if (!isSceneryPointSafe(pPos, halfW + 3.2, false)) {
+      pSide = 1;
+      pPos = s.pos.clone().addScaledVector(s.right, pSide * 22.8);
+    }
+    if (!isSceneryPointSafe(pPos, halfW + 3.2, false)) continue;
+    const pa = makeAnchorMatrix(pt, pSide, 22.8).matrix;
+    const tw = -pSide;
+    batch.box(pa, facilityMats.orange, tw * 1.4, 0.55, 0, 0.35, 1.1, 4.6);
+    batch.box(pa, facilityMats.white, 0, 1.35, 0, 2.2, 2.5, 2.6);
+    batch.box(pa, facilityMats.blue, 0, 2.70, 0, 2.5, 0.22, 2.9);
+    // Mât + matrice LED FIA de signalisation digitale
+    batch.cyl(pa, facilityMats.dark, tw * 1.1, 2.4, 2.2, 0.09, 4.8);
+    batch.box(pa, facilityMats.dark, tw * 1.1, 4.5, 2.2, 0.25, 1.15, 1.35);
+    batch.box(pa, facilityMats.flagGreen, tw * 1.1, 4.5, 2.34, 0.95, 0.85, 0.06);
+  }
+
+  // 3 Écrans géants TV (Jumbotrons) face aux tribunes principales et virages clés
+  {
+    const tvCanvas = document.createElement('canvas'); tvCanvas.width = 512; tvCanvas.height = 288;
+    const tvCtx = tvCanvas.getContext('2d');
+    const tvG = tvCtx.createLinearGradient(0, 0, 512, 288);
+    tvG.addColorStop(0, '#091526'); tvG.addColorStop(1, '#163252');
+    tvCtx.fillStyle = tvG; tvCtx.fillRect(0, 0, 512, 288);
+    tvCtx.fillStyle = '#' + cfg.accentPrimary.toString(16).padStart(6, '0');
+    tvCtx.fillRect(0, 0, 512, 44);
+    tvCtx.fillStyle = '#facc15'; tvCtx.fillRect(0, 44, 512, 5);
+    tvCtx.fillStyle = '#ffffff'; tvCtx.font = '900 26px Arial'; tvCtx.textAlign = 'left';
+    tvCtx.fillText('LIVE · ' + cfg.title + ' GT', 18, 30);
+    ['1  PORSCHE 911 GT3 RS', '2  NISSAN GT-R NISMO', '3  BMW M4 COMPETITION'].forEach((line, li) => {
+      tvCtx.fillStyle = li === 0 ? 'rgba(229,76,56,0.34)' : 'rgba(255,255,255,0.08)';
+      tvCtx.fillRect(22, 74 + li * 62, 468, 48);
+      tvCtx.fillStyle = '#f8fafc'; tvCtx.font = 'bold 24px Arial';
+      tvCtx.fillText(line, 38, 106 + li * 62);
+    });
+    const tvTex = createColorTexture(tvCanvas);
+    const tvScreenMat = new THREE.MeshBasicMaterial({ map: tvTex, side: THREE.DoubleSide });
+    [
+      { t: cfg.pit.t + 0.022, side: cfg.pit.side, off: 28 },
+      { t: cfg.heavyBrakingT[0] - 0.006, side: -1, off: 34 },
+      { t: cfg.heavyBrakingT[1] - 0.006, side: -1, off: 34 }
+    ].forEach(tv => {
+      const smp = getTrackSampleAtT(tv.t);
+      const pos = smp.pos.clone().addScaledVector(smp.right, tv.side * tv.off);
+      if (!isSceneryPointSafe(pos, halfW + 7, false)) return;
+      const yawIn = tv.side > 0 ? -0.38 : 0.38;
+      const ta = makeAnchorMatrix(tv.t, tv.side, tv.off, yawIn).matrix;
+      batch.cyl(ta, facilityMats.dark, -3.2, 4.2, 0, 0.28, 8.4);
+      batch.cyl(ta, facilityMats.dark,  3.2, 4.2, 0, 0.28, 8.4);
+      batch.box(ta, facilityMats.dark, 0, 8.6, 0, 10.8, 6.2, 0.85);
+      const tvGrp = makeTracksideGroup(tv.t, tv.side, tv.off);
+      tvGrp.rotation.y += yawIn;
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(10.2, 5.7), tvScreenMat);
+      scr.position.set(0, 8.6, 0.46);
+      tvGrp.add(scr);
+    });
+  }
+
+  // Clôtures grillagées FIA de sécurité : poteaux instanciés et trois câbles continus
   const fencePostGeo = new THREE.BoxGeometry(0.13, 3.8, 0.13);
   const fenceRailGeo = new THREE.CylinderGeometry(0.045, 0.045, 1, 6);
   const fenceMat = new THREE.MeshStandardMaterial({ color: 0x59636a, metalness: 0.72, roughness: 0.42 });
@@ -4121,19 +5070,19 @@ function buildFull3DCircuit() {
     });
   });
 
-  // Panneaux de freinage et panneaux de piste : supports + panneaux imprimés localement.
+  // Panneaux sponsors & signalétique officielle du circuit (supports fusionnés dans le batcher)
   function makeCircuitSignTexture(title, subtitle, color) {
     const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 256;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#101820'; ctx.fillRect(0, 0, 512, 256);
-    ctx.fillStyle = color; ctx.fillRect(0, 0, 512, 18);
-    ctx.fillStyle = '#f4f6f7'; ctx.font = 'bold 58px Arial'; ctx.textAlign = 'center'; ctx.fillText(title, 256, 125);
-    ctx.font = 'bold 27px Arial'; ctx.fillStyle = '#cbd5dc'; ctx.fillText(subtitle, 256, 184);
-    ctx.fillStyle = color; ctx.fillRect(0, 238, 512, 18);
+    ctx.fillStyle = '#0f1722'; ctx.fillRect(0, 0, 512, 256);
+    ctx.fillStyle = color; ctx.fillRect(0, 0, 512, 22);
+    ctx.fillStyle = '#f8fafc'; ctx.font = '900 58px Arial'; ctx.textAlign = 'center'; ctx.fillText(title, 256, 124);
+    ctx.font = 'bold 27px Arial'; ctx.fillStyle = '#cbd5e1'; ctx.fillText(subtitle, 256, 184);
+    ctx.fillStyle = color; ctx.fillRect(0, 234, 512, 22);
     const texture = new THREE.CanvasTexture(canvas); texture.encoding = THREE.sRGBEncoding; texture.anisotropy = 4;
     return texture;
   }
-  const signTextures = cfg.signs.map(([title, sub, color]) => makeCircuitSignTexture(title, sub, color));
+  const signMaterials = cfg.signs.map(([title, sub, color]) => new THREE.MeshBasicMaterial({ map: makeCircuitSignTexture(title, sub, color), side: THREE.DoubleSide }));
   for (let i = 0; i < 18; i++) {
     const t = (0.105 + i * 0.049) % 0.94;
     const sample = getTrackSampleAtT(t);
@@ -4146,64 +5095,43 @@ function buildFull3DCircuit() {
     let side = i % 2 ? -1 : 1;
     if (!signSafe(side)) side = -side;
     if (!signSafe(side)) continue;
+    const sa = makeAnchorMatrix(t, side, 31).matrix;
+    batch.box(sa, facilityMats.dark, -side * 0.15, 4.5, 0, 0.28, 2.2, 8.5);
+    batch.cyl(sa, facilityMats.dark, 0, 2.25, -3.1, 0.11, 4.5);
+    batch.cyl(sa, facilityMats.dark, 0, 2.25,  3.1, 0.11, 4.5);
     const signGroup = makeTracksideGroup(t, side, 31);
-    const signMat = new THREE.MeshBasicMaterial({ map: signTextures[i % signTextures.length], side: THREE.DoubleSide });
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.2, 8.5), facilityMats.dark);
-    panel.position.set(-side * 0.15, 4.5, 0);
-    signGroup.add(panel);
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 1.9), signMat);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 1.9), signMaterials[i % signMaterials.length]);
     face.position.set(-side * 0.31, 4.5, 0);
     face.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
     signGroup.add(face);
-    [-3.1, 3.1].forEach(z => {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 4.5, 7), facilityMats.dark);
-      post.position.set(0, 2.25, z); signGroup.add(post);
-    });
   }
 
-  // Panneaux de freinage 150 / 100 / 50 m visibles depuis la piste, en complément
-  // des repères au sol déjà présents.
-  cfg.heavyBrakingT.forEach(cornerT => {
-    [150, 100, 50].forEach((distance, index) => {
-      const t = (cornerT - 0.032 + index * 0.010 + 1) % 1;
-      const sample = getTrackSampleAtT(t);
-      let bSide = -1;
-      const tryPos = s => sample.pos.clone().addScaledVector(sample.right, s * 22.5);
-      if (!isSceneryPointSafe(tryPos(bSide), halfW + 1.8, false)) bSide = 1;
-      if (!isSceneryPointSafe(tryPos(bSide), halfW + 1.8, false)) return;
-      const group = makeTracksideGroup(t, bSide, 22.5);
-      const board = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.25, 3.2), facilityMats.white);
-      board.position.set(0, 2.0, 0); group.add(board);
-      const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 128;
-      const ctx = canvas.getContext('2d'); ctx.fillStyle = '#f7f7f4'; ctx.fillRect(0,0,256,128);
-      ctx.fillStyle = '#111820'; ctx.font = 'bold 82px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(distance),128,66);
-      const tex = new THREE.CanvasTexture(canvas); tex.encoding = THREE.sRGBEncoding;
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(3.05,1.15),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));
-      face.position.set(0,2.0,0.11); group.add(face);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,2.0,7),facilityMats.dark);
-      post.position.set(0,1,0); group.add(post);
-    });
-  });
-
-  // Maillage de végétation plus dense dans l'infield et autour des dégagements,
-  // sans placer d'arbres dans l'emprise de la piste.
+  // Maillage de végétation dense dans l'infield et autour des dégagements (avec Pins Parasols élargis au Paul Ricard)
   {
     const extraTrunks = [], extraPines = [], extraOaks = [];
-    for (let i = 5; i < trackTable.length; i += 13) {
+    for (let i = 5; i < trackTable.length; i += 11) {
       const sample = trackTable[i];
       [-1, 1].forEach((side, sideIndex) => {
         const seed = 91000 + i * 11 + sideIndex * 97;
-        const distance = 58 + rand(seed) * 105;
+        const distance = 56 + rand(seed) * 115;
         const position = sample.pos.clone().addScaledVector(sample.right, side * distance);
         if (!isSceneryPointSafe(position, TRACK_TOTAL_WIDTH * 0.5 + 24, false)) return;
-        const size = 0.85 + rand(seed + 1) * 1.1;
+        const size = 0.88 + rand(seed + 1) * 1.18;
         const yaw = rand(seed + 2) * Math.PI * 2;
-        const obj = new THREE.Object3D(); obj.position.copy(position); obj.rotation.y = yaw; obj.scale.setScalar(size); obj.updateMatrix();
+        const obj = new THREE.Object3D(); obj.position.copy(position); obj.rotation.y = yaw;
+        if (cfg.id === 'paulricard' && rand(seed + 6) < 0.55) {
+          // Silhouette large à houppier plat typique du Pin Parasol provençal
+          obj.scale.set(size * 1.45, size * 0.86, size * 1.45);
+        } else {
+          obj.scale.setScalar(size);
+        }
+        obj.updateMatrix();
         const color = new THREE.Color(treePalette[Math.floor(rand(seed + 3) * treePalette.length)]).convertSRGBToLinear();
         const trunkColor = new THREE.Color(trunkPalette[Math.floor(rand(seed + 4) * trunkPalette.length)]).convertSRGBToLinear();
         extraTrunks.push({ matrix: obj.matrix.clone(), color: trunkColor });
         const item = { matrix: obj.matrix.clone(), color };
-        if (rand(seed + 5) < 0.65) extraPines.push(item); else extraOaks.push(item);
+        const pineRatio = cfg.id === 'lemans' ? 0.84 : cfg.id === 'paulricard' ? 0.72 : 0.42;
+        if (rand(seed + 5) < pineRatio) extraPines.push(item); else extraOaks.push(item);
       });
     }
     addInstances(pineTrunkGeometry, trunkMaterial, extraTrunks, false);
@@ -4213,54 +5141,83 @@ function buildFull3DCircuit() {
     addInstances(oakUpperGeometry, foliageMaterial, extraOaks, false);
   }
 
+  // Portique officiel de départ / arrivée aligné sur le damier (t ≈ 0.0054, visible juste devant la voiture au départ !)
+  {
+    const gantryT = (0.0085 - (176 / 2048) * (148 / Math.max(2000, CIRCUIT_TOTAL_METERS)) + 1) % 1;
+    const gSpan = halfW + 1.4;
+    const ga = makeAnchorMatrix(gantryT, 1, 0).matrix;
+    [-gSpan, gSpan].forEach(px => {
+      batch.box(ga, facilityMats.dark, px, 4.4, -0.45, 0.45, 8.8, 0.45);
+      batch.box(ga, facilityMats.dark, px, 4.4,  0.45, 0.45, 8.8, 0.45);
+      batch.box(ga, facilityMats.concrete, px, 0.65, 0, 1.3, 1.3, 1.8);
+    });
+    const gantryHeaderMat = cfg.id === 'lemans' ? facilityMats.acoGreen : cfg.id === 'paulricard' ? facilityMats.blue : facilityMats.dark;
+    batch.box(ga, gantryHeaderMat, 0, 8.3, 0, gSpan * 2 + 1.2, 1.55, 1.25);
+    batch.box(ga, cfg.id === 'lemans' ? facilityMats.yellow : facilityMats.red, 0, 9.18, 0, gSpan * 2 + 1.4, 0.24, 1.35);
+    batch.box(ga, floodLedMat, 0, 7.45, 0, gSpan * 2 - 3.0, 0.22, 0.42);
 
-  const startSample = trackTable[0];
-  const gantryGroup = new THREE.Group();
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.2 });
-  [-(TRACK_TOTAL_WIDTH / 2 - 0.8), TRACK_TOTAL_WIDTH / 2 - 0.8].forEach(px => {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 8.5, 12), poleMat);
-    post.position.set(px, 4.25, 0);
-    gantryGroup.add(post);
-  });
-  const topBeam = new THREE.Mesh(new THREE.BoxGeometry(TRACK_TOTAL_WIDTH, 1.4, 0.8), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
-  topBeam.position.set(0, 8.0, 0);
-  gantryGroup.add(topBeam);
-
-  for (let f = -4; f <= 4; f += 2) {
-    const lightPod = new THREE.Mesh(new THREE.CircleGeometry(0.32, 16), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-    lightPod.position.set(f, 8.0, 0.45);
-    gantryGroup.add(lightPod);
+    const gGroup = makeTracksideGroup(gantryT, 1, 0);
+    const podRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide });
+    for (let f = -4; f <= 4; f += 2) {
+      batch.box(ga, facilityMats.dark, f, 7.15, 0.55, 0.72, 1.25, 0.35);
+      [7.42, 6.88].forEach(ly => {
+        const pod = new THREE.Mesh(new THREE.CircleGeometry(0.22, 16), podRedMat);
+        pod.position.set(f, ly, 0.75);
+        gGroup.add(pod);
+      });
+    }
+    if (cfg.id === 'lemans') {
+      // Célèbre Horloge Officielle vert & or des 24 Heures du Mans au sommet du portique de départ
+      batch.box(ga, facilityMats.acoGreen, 0, 10.45, 0, 5.6, 2.3, 0.85);
+      batch.box(ga, facilityMats.yellow, 0, 11.68, 0, 5.8, 0.22, 0.95);
+      const clkC = document.createElement('canvas'); clkC.width = 256; clkC.height = 128;
+      const cCtx = clkC.getContext('2d');
+      cCtx.fillStyle = '#073b28'; cCtx.fillRect(0, 0, 256, 128);
+      cCtx.strokeStyle = '#eab308'; cCtx.lineWidth = 6; cCtx.strokeRect(4, 4, 248, 120);
+      cCtx.fillStyle = '#fef08a'; cCtx.font = '900 24px Arial'; cCtx.textAlign = 'center';
+      cCtx.fillText('24H LE MANS', 128, 38);
+      cCtx.fillStyle = '#ffffff'; cCtx.font = 'bold 42px monospace';
+      cCtx.fillText('15:00', 128, 94);
+      const clkMat = new THREE.MeshBasicMaterial({ map: createColorTexture(clkC) });
+      [-1, 1].forEach(zDir => {
+        const clkFace = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.0), clkMat);
+        clkFace.position.set(0, 10.45, zDir * 0.46);
+        if (zDir < 0) clkFace.rotation.y = Math.PI;
+        gGroup.add(clkFace);
+      });
+    }
   }
-  const gantryFloodMat = new THREE.MeshBasicMaterial({ color: 0xf4f9ff, transparent: true, opacity: 0 });
-  activeNightCircuitMats.push(gantryFloodMat);
-  const gantryStrip = new THREE.Mesh(new THREE.BoxGeometry(TRACK_TOTAL_WIDTH - 4, 0.24, 0.35), gantryFloodMat);
-  gantryStrip.position.set(0, 7.22, 0);
-  gantryGroup.add(gantryStrip);
-  gantryGroup.position.copy(startSample.pos);
-  gantryGroup.rotation.y = startSample.heading;
-  circuitWorldContainer.add(gantryGroup);
 
+  // Panneaux de repère de freinage 150 m / 100 m / 50 m haute visibilité en bord de dégagement (supports fusionnés)
+  const brakeBoardMats = [
+    new THREE.MeshBasicMaterial({ map: board150Tex, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ map: board100Tex, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ map: board50Tex, side: THREE.DoubleSide })
+  ];
   cfg.heavyBrakingT.forEach(cornerT => {
-    [
-      { offsetT: -0.032, tex: board150Tex },
-      { offsetT: -0.021, tex: board100Tex },
-      { offsetT: -0.010, tex: board50Tex }
-    ].forEach(b => {
-      const samp = getTrackSampleAtT(cornerT + b.offsetT);
-      let sidePos = samp.pos.clone().addScaledVector(samp.right, -ASPHALT_HALF_WIDTH - 2.2);
-      if (!isSceneryPointSafe(sidePos, KERB_OUT + 0.6, false)) {
-        sidePos = samp.pos.clone().addScaledVector(samp.right, ASPHALT_HALF_WIDTH + 2.2);
+    [-0.032, -0.021, -0.010].forEach((offT, bIdx) => {
+      const t = (cornerT + offT + 1) % 1;
+      const samp = getTrackSampleAtT(t);
+      let bSide = -1;
+      let sidePos = samp.pos.clone().addScaledVector(samp.right, bSide * (KERB_OUT + 2.4));
+      if (!isSceneryPointSafe(sidePos, KERB_OUT + 1.0, false)) {
+        bSide = 1;
+        sidePos = samp.pos.clone().addScaledVector(samp.right, bSide * (KERB_OUT + 2.4));
       }
-      if (!isSceneryPointSafe(sidePos, KERB_OUT + 0.6, false)) return;
-      const boardMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(1.8, 1.0, 0.12),
-        new THREE.MeshBasicMaterial({ map: b.tex })
-      );
-      boardMesh.position.set(sidePos.x, 0.8, sidePos.z);
-      boardMesh.rotation.y = samp.heading;
-      circuitWorldContainer.add(boardMesh);
+      if (!isSceneryPointSafe(sidePos, KERB_OUT + 1.0, false)) return;
+      const ba = makeAnchorMatrix(t, bSide, KERB_OUT + 2.4).matrix;
+      batch.box(ba, facilityMats.dark, 0, 1.15, 0, 2.05, 1.12, 0.14);
+      batch.cyl(ba, facilityMats.silver, -0.72, 0.55, -0.06, 0.06, 1.1);
+      batch.cyl(ba, facilityMats.silver,  0.72, 0.55, -0.06, 0.06, 1.1);
+      const bGrp = makeTracksideGroup(t, bSide, KERB_OUT + 2.4);
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(1.92, 0.98), brakeBoardMats[bIdx]);
+      face.position.set(0, 1.15, 0.09);
+      bGrp.add(face);
     });
   });
+
+  // Émet tous les bâtiments, passerelles, tours, hangars, jets, grande roue et mâts en quelques meshes fusionnés !
+  batch.flush();
   updateTrackWeatherAppearance();
 }
 buildFull3DCircuit();
