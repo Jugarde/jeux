@@ -5,7 +5,127 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%23111419%27/%3E%3Cpath d=%27M7 24V8h10a5 5 0 010 10H7m10 0 8 6%27 fill=%27none%27 stroke=%27%23e54c38%27 stroke-width=%273%27/%3E%3C/svg%3E">
 <title>Magny-Cours, Paul Ricard &amp; Le Mans GT Experience — Simulateur 3D</title>
-<link rel="stylesheet" href="styles/game.css">
+<link rel="stylesheet" href="styles/game.css?v=3.2">
+<style id="v32OnlineInlineStyle">
+#raceCountdown{flex-direction:column;gap:14px}
+.fia-start-lights{display:flex;gap:12px;padding:10px 18px;border-radius:12px;background:rgba(9,13,20,.92);border:1px solid rgba(255,255,255,.16);box-shadow:0 12px 32px rgba(0,0,0,.55)}
+.fia-start-lights span{width:24px;height:24px;border-radius:50%;background:#260909;border:2px solid #3f1616;box-shadow:inset 0 2px 4px rgba(0,0,0,.6);transition:background .08s,box-shadow .08s}
+.fia-start-lights span.lit{background:#ff2424;border-color:#ff7b7b;box-shadow:0 0 18px #ff2424,0 0 36px rgba(255,36,36,.65)}
+#qualifHudBadge{display:none;padding:4px 10px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.9px;border:1px solid transparent}
+#qualifHudBadge.active{display:inline-flex;background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.6);color:#fde68a}
+#qualifHudBadge.flying{display:inline-flex;background:rgba(168,85,247,.24);border-color:rgba(192,132,252,.72);color:#f3e8ff}
+#qualifHudBadge.invalid{display:inline-flex;background:rgba(239,68,68,.24);border-color:rgba(248,113,113,.75);color:#fecaca}
+#qualifHudBadge.champ{display:inline-flex;background:rgba(234,179,8,.20);border-color:rgba(250,204,21,.68);color:#fef08a}
+#qualifHudBadge.online{display:inline-flex;background:rgba(14,165,233,.20);border-color:rgba(56,189,248,.68);color:#bae6fd}
+#photoModeBar{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:260;display:none;align-items:center;gap:12px;padding:10px 16px;border-radius:14px;background:rgba(10,14,22,.84);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.16);color:#f1f5f9;font-size:11px;box-shadow:0 12px 36px rgba(0,0,0,.55)}
+#photoModeBar .photo-badge{font-weight:800;letter-spacing:1.1px;color:#38bdf8}
+#photoModeBar .photo-hint{color:#cbd5e1}
+#photoModeBar button{border:1px solid rgba(255,255,255,.22);border-radius:8px;background:rgba(255,255,255,.08);color:#f8fafc;padding:6px 12px;font-size:10px;font-weight:700;letter-spacing:.7px;cursor:pointer}
+#photoModeBar button.primary{background:#e54c38;border-color:#ff7b6b}
+.mode-pill.online-mode-pill{border-color:rgba(56,189,248,.45);color:#bae6fd}
+.mode-pill.online-mode-pill.active,.mode-pill.online-mode-pill:hover{background:linear-gradient(135deg,#0284c7,#0ea5e9);border-color:#7dd3fc;color:#fff}
+.champ-standings-box{margin:10px 0 12px;padding:10px 12px;border-radius:10px;background:rgba(234,179,8,.08);border:1px solid rgba(250,204,21,.34)}
+.champ-standings-title{font-size:11px;font-weight:800;letter-spacing:1.1px;color:#fde047;margin-bottom:8px;text-align:center}
+#onlineLobbyOverlay{position:fixed;inset:0;z-index:290;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(4,7,13,.80);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.online-dialog{position:relative;width:min(880px,95vw);max-height:92vh;overflow-y:auto;background:linear-gradient(165deg,rgba(16,22,35,.97),rgba(8,12,20,.985));border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:24px 26px 22px;color:#f1f5f9;box-shadow:0 28px 84px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.08)}
+.online-dialog::before{content:"";position:absolute;top:0;left:24px;right:24px;height:3px;border-radius:0 0 6px 6px;background:linear-gradient(90deg,#38bdf8,#6366f1 45%,#e54c38)}
+.online-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:14px}
+.online-kicker{display:inline-flex;align-items:center;gap:7px;font-size:10px;font-weight:800;letter-spacing:.2em;color:#38bdf8;margin-bottom:5px;text-transform:uppercase}
+.online-kicker-dot{width:7px;height:7px;border-radius:50%;background:#38bdf8;box-shadow:0 0 10px #38bdf8;flex-shrink:0}
+.online-header h2{margin:0;font-size:22px;font-weight:800;letter-spacing:.05em;color:#fff;line-height:1.15}
+.online-close-btn{width:38px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);flex-shrink:0;transition:background .16s,border-color .16s,transform .14s}
+.online-close-btn:hover{background:rgba(229,76,56,.22);border-color:rgba(229,76,56,.75);transform:scale(1.04)}
+.online-status-banner{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:11px;background:rgba(14,165,233,.10);border:1px solid rgba(56,189,248,.28);border-left:3px solid #38bdf8;color:#e0f2fe;font-size:12px;line-height:1.4;margin-bottom:16px}
+.online-status-banner[data-tone=ok]{background:rgba(34,197,94,.12);border-color:rgba(74,222,128,.34);border-left-color:#4ade80;color:#dcfce7}
+.online-status-banner[data-tone=error]{background:rgba(239,68,68,.14);border-color:rgba(248,113,113,.38);border-left-color:#f87171;color:#fee2e2}
+.online-identity-row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:13px 16px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);margin-bottom:16px}
+.online-field{display:flex;align-items:center;gap:12px;font-size:10px;font-weight:800;letter-spacing:.16em;color:#94a3b8}
+.online-field input{background:#080d16;border:1px solid rgba(255,255,255,.18);border-radius:9px;color:#f8fafc;padding:9px 13px;font-size:13.5px;font-weight:700;min-width:190px;transition:border-color .16s,box-shadow .16s}
+.online-field input:focus{outline:none;border-color:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.20)}
+.online-car-badge{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.online-car-summary{display:inline-flex;align-items:center;gap:9px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.11);font-size:12px;color:#cbd5e1}
+.online-car-summary b{color:#fff}
+.online-car-dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(255,255,255,.65);box-shadow:0 0 8px rgba(0,0,0,.45);flex-shrink:0}
+.online-garage-mini{padding:7px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#cbd5e1;font-size:9.5px;font-weight:700;letter-spacing:.11em;transition:border-color .16s,background .16s,color .16s}
+.online-garage-mini:hover{border-color:rgba(229,76,56,.75);background:rgba(229,76,56,.16);color:#fff}
+.online-entry-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:14px}
+.online-action-card{position:relative;padding:20px;border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,.048),rgba(255,255,255,.022));border:1px solid rgba(255,255,255,.10);display:flex;flex-direction:column;gap:12px;transition:border-color .2s,transform .18s,box-shadow .2s}
+.online-action-card:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(0,0,0,.38)}
+.online-action-card.create-card{border-top:2px solid rgba(229,76,56,.75)}
+.online-action-card.create-card:hover{border-color:rgba(229,76,56,.62)}
+.online-action-card.join-card{border-top:2px solid rgba(56,189,248,.75)}
+.online-action-card.join-card:hover{border-color:rgba(56,189,248,.62)}
+.online-card-top{display:flex;align-items:center;gap:11px}
+.online-card-ico{width:38px;height:38px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.create-card .online-card-ico{background:rgba(229,76,56,.16);border:1px solid rgba(229,76,56,.42)}
+.join-card .online-card-ico{background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.42)}
+.online-card-tag{display:block;font-size:9px;font-weight:800;letter-spacing:.18em;color:#94a3b8;margin-bottom:2px}
+.create-card .online-card-tag{color:#ff9f84}
+.join-card .online-card-tag{color:#7dd3fc}
+.online-action-card h3{margin:0;font-size:15.5px;font-weight:800;letter-spacing:.08em;color:#fff}
+.online-action-card p{margin:0;font-size:12.5px;line-height:1.52;color:#a8b3c4;flex:1}
+.online-chips{display:flex;flex-wrap:wrap;gap:6px}
+.online-chips span{padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);font-size:10px;font-weight:600;color:#cbd5e1}
+.online-join-row{display:flex;gap:9px;align-items:stretch}
+.online-join-row input{flex:1;min-width:0;background:#070c14;border:1px solid rgba(56,189,248,.42);border-radius:10px;color:#fff;padding:11px 12px;font-family:Consolas,"Courier New",monospace;font-size:15px;font-weight:800;letter-spacing:3px;text-transform:uppercase;text-align:center;transition:border-color .16s,box-shadow .16s}
+.online-join-row input::placeholder{letter-spacing:1px;font-size:11.5px;font-family:var(--font);font-weight:600;color:#64748b}
+.online-join-row input:focus{outline:none;border-color:#7dd3fc;box-shadow:0 0 0 3px rgba(56,189,248,.22)}
+.online-primary-btn,.online-join-btn,.online-start-btn{min-width:0;padding:12px 18px;border-radius:10px;font-size:11px;font-weight:800;letter-spacing:.14em}
+.online-primary-btn{width:100%}
+.online-join-btn{background:linear-gradient(135deg,#0284c7,#0ea5e9)!important;border-color:#38bdf8!important;box-shadow:0 6px 20px rgba(14,165,233,.34)!important;white-space:nowrap}
+.online-join-btn:hover{background:linear-gradient(135deg,#0ea5e9,#38bdf8)!important;box-shadow:0 8px 24px rgba(56,189,248,.48)!important}
+.online-note{display:flex;align-items:center;gap:9px;padding:10px 13px;border-radius:11px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);font-size:11.5px;color:#94a3b8;line-height:1.42}
+.online-note-ico{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(56,189,248,.16);color:#7dd3fc;font-size:11px;font-weight:800;flex-shrink:0}
+.online-room-code-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 18px;border-radius:15px;background:linear-gradient(135deg,rgba(14,165,233,.14),rgba(56,189,248,.05));border:1px solid rgba(56,189,248,.38);margin-bottom:16px}
+.online-code-box small{display:block;font-size:9px;font-weight:800;letter-spacing:.2em;color:#7dd3fc;margin-bottom:2px}
+.online-code-box strong{font-size:30px;letter-spacing:5px;color:#fff;font-family:Consolas,"Courier New",monospace;text-shadow:0 0 18px rgba(56,189,248,.35)}
+.online-code-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.online-role-pill{padding:6px 12px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.12em;background:rgba(255,255,255,.10);color:#e2e8f0}
+.online-role-pill.host{background:rgba(234,179,8,.20);color:#fef08a;border:1px solid rgba(250,204,21,.52)}
+.online-role-pill.guest{background:rgba(56,189,248,.20);color:#bae6fd;border:1px solid rgba(56,189,248,.52)}
+.online-room-body{display:grid;grid-template-columns:1fr 1.25fr;gap:16px;margin-bottom:16px}
+.online-settings-col,.online-roster-col{padding:16px;border-radius:15px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;gap:10px}
+.online-settings-col h4,.online-roster-col h4{margin:0 0 3px;font-size:10.5px;font-weight:800;letter-spacing:.18em;color:#94a3b8}
+.online-opt{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11.5px;font-weight:600;color:#cbd5e1}
+.online-opt select{background:#090f1b;border:1px solid rgba(255,255,255,.18);border-radius:8px;color:#f8fafc;padding:7px 10px;font-size:11.5px;max-width:62%}
+.online-opt select:disabled{opacity:.65;cursor:not-allowed}
+.online-qualif-rule{margin-top:auto;padding:10px 12px;border-radius:10px;background:rgba(168,85,247,.12);border:1px solid rgba(192,132,252,.36);font-size:11px;line-height:1.45;color:#e9d5ff}
+.online-roster-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.online-player-list{display:flex;flex-direction:column;gap:7px;min-height:126px}
+.online-player-row{display:flex;align-items:center;gap:10px;padding:8px 11px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.online-player-row.me{border-color:rgba(56,189,248,.48);background:rgba(56,189,248,.10)}
+.op-idx{font-size:11px;font-weight:800;min-width:24px}
+.op-info{flex:1;min-width:0}
+.op-info strong{display:block;font-size:12.5px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.op-info small{display:block;font-size:10px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.op-ping{font-size:10px;color:#94a3b8;font-family:Consolas,monospace}
+.op-ready{font-size:9px;font-weight:800;padding:3px 8px;border-radius:999px;letter-spacing:.08em}
+.op-ready.ok{background:rgba(34,197,94,.20);color:#86efac;border:1px solid rgba(74,222,128,.45)}
+.op-ready.wait{background:rgba(148,163,184,.14);color:#cbd5e1}
+.op-ready.host-tag{background:rgba(234,179,8,.20);color:#fde047;border:1px solid rgba(250,204,21,.42)}
+.online-chat-box{margin-top:auto;display:flex;flex-direction:column;gap:7px}
+.online-chat-log{height:88px;overflow-y:auto;padding:8px 10px;border-radius:10px;background:rgba(5,9,17,.78);border:1px solid rgba(255,255,255,.08);font-size:11.5px;display:flex;flex-direction:column;gap:4px}
+.online-chat-msg.system{color:#7dd3fc;font-style:italic}
+.online-chat-input-row{display:flex;gap:7px}
+.online-chat-input-row input{flex:1;background:#080d16;border:1px solid rgba(255,255,255,.18);border-radius:8px;color:#f8fafc;padding:7px 10px;font-size:11.5px}
+.online-chat-input-row input:focus{outline:none;border-color:#38bdf8}
+.online-room-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:12px;border-top:1px solid rgba(255,255,255,.10)}
+.online-footer-left,.online-footer-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.online-ready-btn.is-ready{background:rgba(34,197,94,.24);border-color:#4ade80;color:#dcfce7}
+.online-return-pill{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:255;display:none;align-items:center;gap:8px;padding:9px 18px;border-radius:999px;background:linear-gradient(135deg,#0284c7,#0ea5e9);border:1px solid #bae6fd;color:#fff;font-size:11px;font-weight:800;letter-spacing:.1em;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.55)}
+@media(max-width:760px){
+  .online-dialog{padding:18px 16px}
+  .online-header h2{font-size:17px}
+  .online-identity-row{flex-direction:column;align-items:stretch}
+  .online-field{flex-direction:column;align-items:stretch;gap:6px}
+  .online-field input{min-width:0;width:100%}
+  .online-entry-grid,.online-room-body{grid-template-columns:1fr}
+  .online-room-footer{flex-direction:column;align-items:stretch}
+  .online-footer-left,.online-footer-right{width:100%}
+  .online-footer-left button,.online-footer-right button{flex:1}
+  #photoModeBar .photo-hint{display:none}
+}
+</style>
 </head>
 <body>
 
@@ -337,10 +457,10 @@
   <div class="online-dialog">
     <div class="online-header">
       <div>
-        <span class="online-kicker">MULTIJOUEUR P2P · SALON PRIVÉ</span>
+        <span class="online-kicker"><i class="online-kicker-dot" aria-hidden="true"></i>MULTIJOUEUR P2P · SALON PRIVÉ</span>
         <h2 id="onlineLobbyTitle">COURIR EN LIGNE AVEC TES AMIS</h2>
       </div>
-      <button class="icon-button" type="button" onclick="closeOnlineLobbyModal()" aria-label="Fermer le salon en ligne"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <button class="icon-button online-close-btn" type="button" onclick="closeOnlineLobbyModal()" aria-label="Fermer le salon en ligne"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
 
     <div id="onlineStatusBanner" class="online-status-banner">Prêt à créer ou rejoindre un salon (2 à 6 pilotes · WebRTC P2P gratuit).</div>
@@ -352,24 +472,51 @@
           <span>TON PSEUDO</span>
           <input type="text" id="onlinePseudoInput" maxlength="16" placeholder="Ex: JulienGT" autocomplete="off">
         </label>
-        <div class="online-car-summary" id="onlineMyCarSummary">Porsche 911 GT3 RS (992)</div>
+        <div class="online-car-badge">
+          <div class="online-car-summary" id="onlineMyCarSummary">Porsche 911 GT3 RS (992)</div>
+          <button class="online-garage-mini" type="button" onclick="OnlineMultiplayer.openGarageKeepingRoom()">GARAGE</button>
+        </div>
       </div>
       <div class="online-entry-grid">
-        <div class="online-action-card">
-          <h3>CRÉER UN SALON</h3>
-          <p>Génère un code court à partager à tes potes. Tu choisis le circuit, la météo et le format (tour lancé de qualification + vraie grille).</p>
-          <button class="start-btn online-primary-btn" id="onlineCreateBtn" type="button" onclick="OnlineMultiplayer.createRoom()">CRÉER UN SALON</button>
+        <div class="online-action-card create-card">
+          <div class="online-card-top">
+            <span class="online-card-ico" aria-hidden="true">🏁</span>
+            <div>
+              <span class="online-card-tag">HÔTE · 2 À 6 PILOTES</span>
+              <h3>CRÉER UN SALON</h3>
+            </div>
+          </div>
+          <p>Génère un code court à partager à tes potes. Tu règles le circuit, la météo, la distance et le format de départ.</p>
+          <div class="online-chips">
+            <span>Code court</span>
+            <span>Qualif 1 tour lancé</span>
+            <span>Vraie grille FIA</span>
+          </div>
+          <button class="start-btn online-primary-btn" id="onlineCreateBtn" type="button" onclick="OnlineMultiplayer.createRoom()">CRÉER UN SALON PRIVÉ</button>
         </div>
-        <div class="online-action-card">
-          <h3>REJOINDRE UN SALON</h3>
-          <p>Entre le code donné par l'hôte (ex. <b>GT4829</b>) pour entrer directement dans son salon.</p>
+        <div class="online-action-card join-card">
+          <div class="online-card-top">
+            <span class="online-card-ico" aria-hidden="true">🔑</span>
+            <div>
+              <span class="online-card-tag">INVITÉ · CODE COURT</span>
+              <h3>REJOINDRE UN SALON</h3>
+            </div>
+          </div>
+          <p>Entre le code donné par l'hôte (ex. <b>GT4829</b>) ou ouvre son lien d'invitation pour entrer directement dans son salon.</p>
+          <div class="online-chips">
+            <span>Peinture perso visible</span>
+            <span>Aspiration &amp; mini-carte</span>
+          </div>
           <div class="online-join-row">
-            <input type="text" id="onlineJoinCodeInput" maxlength="8" placeholder="CODE (ex. GT4829)" autocomplete="off">
+            <input type="text" id="onlineJoinCodeInput" maxlength="8" placeholder="EX: GT4829" autocomplete="off">
             <button class="start-btn online-join-btn" id="onlineJoinBtn" type="button" onclick="OnlineMultiplayer.joinRoom()">REJOINDRE</button>
           </div>
         </div>
       </div>
-      <div class="online-note">Astuce : fonctionne directement sur GitHub Pages en Wi-Fi / 4G. Sur certains réseaux d'école très filtrés, le P2P peut être bloqué par le pare-feu.</div>
+      <div class="online-note">
+        <span class="online-note-ico" aria-hidden="true">i</span>
+        <span>Fonctionne directement sur GitHub Pages en Wi-Fi / 4G (aucun compte requis). Sur certains réseaux d'école très filtrés, le P2P peut être bloqué par le pare-feu.</span>
+      </div>
     </div>
 
     <!-- Vue Salon actif : Code + Paramètres Hôte + Pilotes connectés + Chat -->
@@ -443,10 +590,14 @@
       </div>
 
       <div class="online-room-footer">
-        <button class="sec-btn" type="button" onclick="OnlineMultiplayer.leaveRoom()">QUITTER LE SALON</button>
-        <button class="sec-btn" type="button" onclick="OnlineMultiplayer.openGarageKeepingRoom()">GARAGE / PEINTURE</button>
-        <button class="sec-btn online-ready-btn" id="onlineReadyBtn" type="button" onclick="OnlineMultiplayer.toggleReady()">JE SUIS PRÊT</button>
-        <button class="start-btn online-start-btn" id="onlineStartSessionBtn" type="button" onclick="OnlineMultiplayer.hostStartSession()">LANCER LES QUALIFICATIONS</button>
+        <div class="online-footer-left">
+          <button class="sec-btn" type="button" onclick="OnlineMultiplayer.leaveRoom()">QUITTER LE SALON</button>
+          <button class="sec-btn" type="button" onclick="OnlineMultiplayer.openGarageKeepingRoom()">GARAGE / PEINTURE</button>
+        </div>
+        <div class="online-footer-right">
+          <button class="sec-btn online-ready-btn" id="onlineReadyBtn" type="button" onclick="OnlineMultiplayer.toggleReady()">JE SUIS PRÊT</button>
+          <button class="start-btn online-start-btn" id="onlineStartSessionBtn" type="button" onclick="OnlineMultiplayer.hostStartSession()">LANCER LES QUALIFICATIONS</button>
+        </div>
       </div>
     </div>
   </div>
@@ -507,7 +658,7 @@
 <!-- Three.js r128 vendored locally; see vendor/three-r128/LICENSE -->
 <script src="vendor/three-r128/three.min.js"></script>
 <script src="vendor/three-r128/GLTFLoader.js"></script>
-<script src="src/race-logic.js"></script>
+<script src="src/race-logic.js?v=3.2"></script>
 
 <script>
 
@@ -9762,8 +9913,8 @@ window.GTGameAPI = {
 
 requestAnimationFrame(animate);
 </script>
-<script src="src/interface.js"></script>
-<script src="src/multiplayer.js"></script>
+<script src="src/interface.js?v=3.2"></script>
+<script src="src/multiplayer.js?v=3.2"></script>
 
 
 
