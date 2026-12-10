@@ -1,4 +1,4 @@
-/* Multijoueur en ligne temps réel (Salon privé, Code court, Relais WebSocket HTTPS 443 + Fallback MQTT WSS) */
+/* Multijoueur en ligne optimisé v3.5 (Salon privé, Code court, Relais WebSocket HTTPS 443 + Fallback MQTT WSS) */
 (function (global) {
   'use strict';
 
@@ -8,11 +8,11 @@
   const PLAYER_COLORS = ['#38bdf8', '#fb923c', '#a78bfa', '#4ade80', '#f472b6', '#facc15'];
   const PSEUDO_KEY = 'gt-online-pseudo-v3';
 
-  // Transports triés par rapidité et compatibilité pare-feu (port 443 HTTPS prioritaire)
+  // Transports triés par fluidité et compatibilité pare-feu (port 443 HTTPS prioritaire)
   const TRANSPORTS = {
-    W: { code: 'W', label: 'Relais HTTPS 443', sendMs: 55, kind: 'itty' },
-    M: { code: 'M', label: 'Relais MQTT 443', sendMs: 90, kind: 'mqtt', url: 'wss://mqtt.eclipseprojects.io:443/mqtt' },
-    E: { code: 'E', label: 'Relais EMQX WSS', sendMs: 90, kind: 'mqtt', url: 'wss://broker.emqx.io:8084/mqtt' }
+    W: { code: 'W', label: 'Relais HTTPS 443', sendMs: 66, kind: 'itty' },
+    M: { code: 'M', label: 'Relais MQTT 443', sendMs: 100, kind: 'mqtt', url: 'wss://mqtt.eclipseprojects.io:443/mqtt' },
+    E: { code: 'E', label: 'Relais EMQX WSS', sendMs: 100, kind: 'mqtt', url: 'wss://broker.emqx.io:8084/mqtt' }
   };
   const TRANSPORT_ORDER = ['W', 'M', 'E'];
 
@@ -117,7 +117,7 @@
     const c = document.createElement('canvas');
     c.width = 256; c.height = 64;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = 'rgba(8, 12, 22, 0.82)';
+    ctx.fillStyle = 'rgba(8, 12, 22, 0.84)';
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(8, 10, 240, 44, 12);
     else ctx.rect(8, 10, 240, 44);
@@ -141,9 +141,15 @@
     return sp;
   }
 
+  function safeInitAudio() {
+    try {
+      if (global.GTGameAPI && global.GTGameAPI.initAudio) global.GTGameAPI.initAudio();
+    } catch (_) {}
+  }
+
   const stateNet = {
     transport: TRANSPORTS.W,
-    channel: null,         // { send(obj), close(), isOpen() }
+    channel: null,         // { send(obj, isVolatile), close(), isOpen() }
     sessionToken: 0,
     isHost: false,
     roomCode: '',
@@ -151,19 +157,25 @@
     myPeerId: '',
     connected: false,
     phase: 'idle',         // idle | lobby | qualif | grid | race | finished
+    phaseSeq: 0,           // incrémenté par l'hôte à chaque changement de phase
+    lastHostPhaseSeq: -1,  // suivi côté invité pour auto-resync
     roster: new Map(),     // peerId -> profile
     lastSeen: new Map(),   // peerId -> Date.now() (côté hôte)
     hostLastSeen: 0,       // côté invité
-    remoteCars: new Map(), // peerId -> { visual, nameplate, pose, target, lastRxAt, ghosted }
+    remoteCars: new Map(), // peerId -> { peerId, carId, paintKey, name, color, visual, nameplate, pose, target, lastRxAt, ghosted }
     config: { circuit: 'magnycours', weather: 0, laps: 3, format: 'qualif', collisions: 'ghost' },
     gridEntries: [],
+    gridStartsAt: 0,
     qualifGraceTimer: null,
     qualifGraceEndsAt: 0,
     gridLaunchTimer: null,
     heartbeatTimer: null,
     joinRetryTimer: null,
+    preloadTimer: null,
     lastSendAt: 0,
     lastHudAt: 0,
+    lastHudHtml: '',
+    lastSyncReqAt: 0,
     racePrizeAwarded: false
   };
 
@@ -183,6 +195,7 @@
       ? `<span>${escHtml(text)}</span>`
       : `<b>${escHtml(author)} :</b> <span>${escHtml(text)}</span>`;
     log.appendChild(row);
+    while (log.children.length > 40) log.removeChild(log.firstChild);
     log.scrollTop = log.scrollHeight;
   }
 
@@ -216,7 +229,12 @@
     el.innerHTML = `<i class="online-car-dot" style="background:${hex}"></i><span><b>${escHtml(c.brand + ' ' + c.name)}</b> · ${c.power} ch</span>`;
   }
 
-  function renderLobbyUI() {
+  function renderLobbyUI(force) {
+    const overlay = document.getElementById('onlineLobbyOverlay');
+    if (!force && (!overlay || overlay.style.display !== 'flex')) {
+      updateReturnBanner();
+      return;
+    }
     const entryView = document.getElementById('onlineEntryView');
     const roomView = document.getElementById('onlineRoomView');
     if (!entryView || !roomView) return;
@@ -244,7 +262,7 @@
     fields.forEach(([id, val]) => {
       const el = document.getElementById(id);
       if (!el) return;
-      el.value = val;
+      if (el.value !== val) el.value = val;
       el.disabled = !stateNet.isHost;
     });
 
@@ -293,14 +311,50 @@
     updateReturnBanner();
   }
 
+  /* ==================== PRÉCHARGEMENT CIRCUIT & MÉTÉO EN ARRIÈRE-PLAN (ZÉRO FREEZE INVITÉ) ==================== */
+
+  function scheduleGuestPreload(cfg) {
+    if (!cfg || stateNet.phase !== 'lobby') return;
+    if (stateNet.preloadTimer) clearTimeout(stateNet.preloadTimer);
+    stateNet.preloadTimer = setTimeout(() => {
+      stateNet.preloadTimer = null;
+      if (!stateNet.connected || stateNet.phase !== 'lobby') return;
+      const api = global.GTGameAPI;
+      if (!api || api.isPlaying) return;
+      try {
+        if (cfg.circuit && api.activeCircuitId !== cfg.circuit) {
+          api.selectCircuit(cfg.circuit, true);
+        }
+        const targetW = Number(cfg.weather) || 0;
+        if (api.weatherMode !== targetW) {
+          api.applyWeatherMode(targetW);
+        }
+      } catch (_) {}
+    }, 180);
+  }
+
+  function ensureTrackAndWeatherNow(cfg) {
+    const api = global.GTGameAPI;
+    if (!api || !cfg) return;
+    if (cfg.circuit && api.activeCircuitId !== cfg.circuit) {
+      api.selectCircuit(cfg.circuit, true);
+    }
+    const targetW = Number(cfg.weather) || 0;
+    if (api.weatherMode !== targetW) {
+      api.applyWeatherMode(targetW);
+    }
+  }
+
   /* ==================== COUCHE TRANSPORT WEBSOCKET HTTPS 443 + FALLBACK MQTT ==================== */
 
-  function openIttyChannel(roomCode, myPeerId, token, onEnvelope) {
+  function openIttyChannel(roomCode, myPeerId, token, onEnvelope, onReconnect) {
     return new Promise((resolve, reject) => {
       let settled = false;
       let closedManually = false;
+      let hasOpenedOnce = false;
       let ws = null;
       let reconnectTimer = null;
+      let reconnectDelay = 800;
       const url = `wss://itty.ws/c/prgtv3-${encodeURIComponent(roomCode)}?as=${encodeURIComponent(myPeerId)}`;
 
       const connectTimer = setTimeout(() => {
@@ -326,10 +380,14 @@
             try { ws.close(); } catch (_) {}
             return;
           }
+          reconnectDelay = 800;
           if (!settled) {
             settled = true;
+            hasOpenedOnce = true;
             clearTimeout(connectTimer);
             resolve(adapter);
+          } else if (hasOpenedOnce && onReconnect) {
+            onReconnect();
           }
         };
 
@@ -373,14 +431,17 @@
             return;
           }
           if (!closedManually && stateNet.sessionToken === token && stateNet.connected) {
-            reconnectTimer = setTimeout(attach, 900);
+            reconnectTimer = setTimeout(attach, reconnectDelay);
+            reconnectDelay = Math.min(3000, Math.round(reconnectDelay * 1.4));
           }
         };
       };
 
       const adapter = {
-        send(envelope) {
+        send(envelope, isVolatile) {
           if (!ws || ws.readyState !== 1) return false;
+          // Anti-bufferbloat : on saute une frame de position si le socket a déjà des paquets en attente
+          if (isVolatile && ws.bufferedAmount > 4096) return false;
           try {
             ws.send(JSON.stringify({ message: envelope }));
             return true;
@@ -400,11 +461,12 @@
     });
   }
 
-  async function openMqttChannel(transport, roomCode, myPeerId, token, onEnvelope) {
+  async function openMqttChannel(transport, roomCode, myPeerId, token, onEnvelope, onReconnect) {
     const mqttLib = await loadMqttJS();
     return new Promise((resolve, reject) => {
       let settled = false;
       let closedManually = false;
+      let hasOpenedOnce = false;
       const topic = `prgtv3/room/${roomCode}`;
       const client = mqttLib.connect(transport.url, {
         clientId: `prgt_${myPeerId}_${Math.random().toString(36).slice(2, 6)}`,
@@ -434,8 +496,11 @@
           }
           if (!settled) {
             settled = true;
+            hasOpenedOnce = true;
             clearTimeout(connectTimer);
             resolve(adapter);
+          } else if (hasOpenedOnce && onReconnect) {
+            onReconnect();
           }
         });
       });
@@ -483,51 +548,70 @@
       if (env.to && env.to !== '*' && env.to !== stateNet.myPeerId) return;
       dispatchIncoming(env.from, env.msg);
     };
+    const onReconnect = () => {
+      if (stateNet.sessionToken !== token || !stateNet.connected) return;
+      if (stateNet.isHost) {
+        broadcastFromHost({ type: 'HOST_HB', phase: stateNet.phase, seq: stateNet.phaseSeq });
+      } else {
+        requestPhaseSync();
+      }
+    };
     if (transport.kind === 'itty') {
-      return openIttyChannel(roomCode, myPeerId, token, onEnvelope);
+      return openIttyChannel(roomCode, myPeerId, token, onEnvelope, onReconnect);
     }
-    return openMqttChannel(transport, roomCode, myPeerId, token, onEnvelope);
+    return openMqttChannel(transport, roomCode, myPeerId, token, onEnvelope, onReconnect);
   }
 
-  function sendPacket(to, msg) {
+  function sendPacket(to, msg, isVolatile) {
     if (!stateNet.channel || !stateNet.channel.isOpen()) return false;
-    return stateNet.channel.send({ _prgt: 1, from: stateNet.myPeerId, to: to || '*', msg });
+    return stateNet.channel.send({ _prgt: 1, from: stateNet.myPeerId, to: to || '*', msg }, !!isVolatile);
   }
 
   function sendToHost(msg) {
     if (stateNet.isHost) {
       handleHostMessage(stateNet.myPeerId, msg);
     } else {
-      sendPacket(stateNet.hostPeerId, msg);
+      sendPacket(stateNet.hostPeerId, msg, false);
     }
   }
 
   function broadcastFromHost(msg, targetPeerId) {
     if (!stateNet.isHost) return;
-    sendPacket(targetPeerId || '*', msg);
+    sendPacket(targetPeerId || '*', msg, false);
   }
 
   function broadcastLobbySnapshot() {
     if (!stateNet.isHost) return;
     const players = Array.from(stateNet.roster.values());
-    broadcastFromHost({ type: 'LOBBY_STATE', config: stateNet.config, players, phase: stateNet.phase });
-    renderLobbyUI();
+    broadcastFromHost({ type: 'LOBBY_STATE', config: stateNet.config, players, phase: stateNet.phase, seq: stateNet.phaseSeq });
+    if (stateNet.phase === 'lobby') renderLobbyUI();
   }
 
-  /* ==================== VOITURES 3D DISTANTES ==================== */
+  function requestPhaseSync() {
+    if (stateNet.isHost || !stateNet.connected) return;
+    const now = Date.now();
+    if (now - stateNet.lastSyncReqAt < 1800) return;
+    stateNet.lastSyncReqAt = now;
+    sendToHost({ type: 'SYNC_REQ', profile: buildMyProfile(stateNet.myPeerId) });
+  }
+
+  /* ==================== VOITURES 3D DISTANTES (RÉUTILISÉES & ULTRA-LÉGÈRES) ==================== */
+
+  function disposeRemoteCar(rc) {
+    if (!rc) return;
+    const api = global.GTGameAPI;
+    if (rc.visual && rc.visual.root) {
+      api.scene.remove(rc.visual.root);
+      api.disposeVehicle(rc.visual.root);
+    }
+    if (rc.nameplate && rc.nameplate.material) {
+      if (rc.nameplate.material.map) rc.nameplate.material.map.dispose();
+      rc.nameplate.material.dispose();
+    }
+  }
 
   function clearRemoteCars() {
-    const api = global.GTGameAPI;
-    stateNet.remoteCars.forEach(rc => {
-      if (rc.visual && rc.visual.root) {
-        api.scene.remove(rc.visual.root);
-        api.disposeVehicle(rc.visual.root);
-      }
-      if (rc.nameplate && rc.nameplate.material) {
-        if (rc.nameplate.material.map) rc.nameplate.material.map.dispose();
-        rc.nameplate.material.dispose();
-      }
-    });
+    stateNet.remoteCars.forEach(rc => disposeRemoteCar(rc));
     stateNet.remoteCars.clear();
   }
 
@@ -544,7 +628,7 @@
             m.userData._origOpacity = m.opacity;
           }
           m.transparent = true;
-          m.opacity = 0.30;
+          m.opacity = 0.34;
           m.depthWrite = false;
         } else if (m.userData._origOpacity !== undefined) {
           m.transparent = m.userData._origTransparent;
@@ -556,36 +640,77 @@
     });
   }
 
-  function spawnRemoteCars(entries, ghosted) {
-    clearRemoteCars();
+  function paintKeyOf(p) {
+    const pa = p.paint || {};
+    const tr = p.trim || {};
+    return `${p.carId || 'gt3rs'}_${pa.hex || 0}_${pa.finish || ''}_${tr.wheelHex || 0}_${tr.caliperHex || 0}_${tr.accentHex || 0}`;
+  }
+
+  function spawnOrReuseRemoteCars(entries, ghosted) {
     const api = global.GTGameAPI;
+    const wantedIds = new Set();
+    entries.forEach(p => { if (p.peerId !== stateNet.myPeerId) wantedIds.add(p.peerId); });
+
+    // Supprimer uniquement les pilotes absents
+    stateNet.remoteCars.forEach((rc, pid) => {
+      if (!wantedIds.has(pid)) {
+        disposeRemoteCar(rc);
+        stateNet.remoteCars.delete(pid);
+      }
+    });
+
+    const now = performance.now();
     entries.forEach((p, idx) => {
       if (p.peerId === stateNet.myPeerId) return;
+      const slotPose = ghosted
+        ? { sample: api.getTrackSampleAtT(0.905), lane: (idx % 2 === 0 ? -2.2 : 2.2), heading: api.getTrackSampleAtT(0.905).heading, t: 0.905 }
+        : api.getGridSlotPose(Number.isFinite(p.gridSlot) ? p.gridSlot : idx);
+      const posX = slotPose.sample.pos.x + slotPose.sample.right.x * slotPose.lane;
+      const posZ = slotPose.sample.pos.z + slotPose.sample.right.z * slotPose.lane;
+      const pKey = paintKeyOf(p);
+      let rc = stateNet.remoteCars.get(p.peerId);
+
+      // Réutilise le GLB déjà cloné entre Qualif et Course (zéro freeze GPU/GC !)
+      if (rc && rc.paintKey === pKey && rc.visual && rc.visual.root) {
+        rc.visual.root.visible = true;
+        rc.visual.root.position.set(posX, 0.02, posZ);
+        rc.visual.root.rotation.y = slotPose.heading;
+        rc.pose = { x: posX, z: posZ, yw: slotPose.heading, u: 0, st: 0, br: 0, t: slotPose.t, lp: 1, pr: !ghosted, d: slotPose.lane, fn: false, ft: null };
+        rc.target = { x: posX, z: posZ, yw: slotPose.heading, u: 0, st: 0, br: 0, t: slotPose.t, lp: 1, pr: !ghosted, d: slotPose.lane, fn: false, ft: null };
+        rc.lastRxAt = now;
+        rc.lastLightState = -1;
+        setRemoteCarGhostMode(rc, ghosted);
+        return;
+      }
+
+      if (rc) {
+        disposeRemoteCar(rc);
+        stateNet.remoteCars.delete(p.peerId);
+      }
+
       const paint = p.paint || { hex: 0xe54c38, metalness: 0.45, roughness: 0.22, clearcoat: 0.9, finish: 'metallic' };
       const trim = p.trim || { wheelHex: 0x222222, caliperHex: 0xef4444, accentHex: 0xdc2626 };
       const visual = api.createRemoteCarVisual(p.carId || 'gt3rs', paint, trim);
       const colHex = PLAYER_COLORS[idx % PLAYER_COLORS.length];
       const nameplate = makeNameplateSprite(p.name, colHex);
       visual.root.add(nameplate);
-
-      const slotPose = ghosted
-        ? { sample: api.getTrackSampleAtT(0.905), lane: (idx % 2 === 0 ? -2.2 : 2.2), heading: api.getTrackSampleAtT(0.905).heading, t: 0.905 }
-        : api.getGridSlotPose(Number.isFinite(p.gridSlot) ? p.gridSlot : idx);
-      const pos = slotPose.sample.pos.clone().addScaledVector(slotPose.sample.right, slotPose.lane);
-      visual.root.position.set(pos.x, 0.02, pos.z);
+      visual.root.position.set(posX, 0.02, posZ);
       visual.root.rotation.y = slotPose.heading;
       api.scene.add(visual.root);
 
-      const rc = {
+      rc = {
         peerId: p.peerId,
+        carId: p.carId || 'gt3rs',
+        paintKey: pKey,
         name: p.name,
         color: colHex,
         visual,
         nameplate,
         ghosted: false,
-        pose: { x: pos.x, z: pos.z, yw: slotPose.heading, u: 0, v: 0, st: 0, br: 0, t: slotPose.t, lp: 1, pr: !ghosted, d: slotPose.lane, fn: false, ft: null },
-        target: { x: pos.x, z: pos.z, yw: slotPose.heading, u: 0, v: 0, st: 0, br: 0, t: slotPose.t, lp: 1, pr: !ghosted, d: slotPose.lane, fn: false, ft: null },
-        lastRxAt: performance.now()
+        lastLightState: -1,
+        pose: { x: posX, z: posZ, yw: slotPose.heading, u: 0, st: 0, br: 0, t: slotPose.t, lp: 1, pr: !ghosted, d: slotPose.lane, fn: false, ft: null },
+        target: { x: posX, z: posZ, yw: slotPose.heading, u: 0, st: 0, br: 0, t: slotPose.t, lp: 1, pr: !ghosted, d: slotPose.lane, fn: false, ft: null },
+        lastRxAt: now
       };
       if (ghosted) setRemoteCarGhostMode(rc, true);
       stateNet.remoteCars.set(p.peerId, rc);
@@ -598,21 +723,18 @@
     stateNet.lastSeen.delete(peerId);
     const rc = stateNet.remoteCars.get(peerId);
     if (rc) {
-      if (rc.visual && rc.visual.root) {
-        global.GTGameAPI.scene.remove(rc.visual.root);
-        global.GTGameAPI.disposeVehicle(rc.visual.root);
-      }
-      if (rc.nameplate && rc.nameplate.material) {
-        if (rc.nameplate.material.map) rc.nameplate.material.map.dispose();
-        rc.nameplate.material.dispose();
-      }
+      disposeRemoteCar(rc);
       stateNet.remoteCars.delete(peerId);
     }
     if (left && stateNet.isHost) {
-      appendChat('', `${left.name} a quitté le salon.`, true);
-      broadcastFromHost({ type: 'CHAT', system: true, text: `${left.name} a quitté le salon.` });
-      broadcastLobbySnapshot();
-      if (stateNet.phase === 'qualif') hostCheckAllQualifDone();
+      if (stateNet.phase === 'lobby') {
+        appendChat('', `${left.name} a quitté le salon.`, true);
+        broadcastFromHost({ type: 'CHAT', system: true, text: `${left.name} a quitté le salon.` });
+        broadcastLobbySnapshot();
+      } else {
+        broadcastFromHost({ type: 'PEER_LEFT', peerId, name: left.name });
+        if (stateNet.phase === 'qualif') hostCheckAllQualifDone();
+      }
     }
   }
 
@@ -692,22 +814,28 @@
       p.finishTime = null;
       return Object.assign({}, p, { gridSlot: idx });
     });
+    stateNet.phaseSeq++;
     stateNet.phase = 'grid';
     stateNet.gridEntries = grid;
-    broadcastFromHost({ type: 'PHASE_GRID', config: stateNet.config, grid });
-    enterGridAndStartRace(grid, stateNet.config);
+    const delayMs = 3200;
+    stateNet.gridStartsAt = Date.now() + delayMs;
+    broadcastFromHost({ type: 'PHASE_GRID', config: stateNet.config, grid, seq: stateNet.phaseSeq, delayMs });
+    enterGridAndStartRace(grid, stateNet.config, delayMs);
   }
 
-  function enterGridAndStartRace(grid, cfg) {
+  function enterGridAndStartRace(grid, cfg, delayMs) {
     const api = global.GTGameAPI;
     if (stateNet.gridLaunchTimer) { clearTimeout(stateNet.gridLaunchTimer); stateNet.gridLaunchTimer = null; }
+    if (stateNet.preloadTimer) { clearTimeout(stateNet.preloadTimer); stateNet.preloadTimer = null; }
     stateNet.phase = 'grid';
     stateNet.config = Object.assign({}, stateNet.config, cfg);
     stateNet.gridEntries = grid;
     stateNet.racePrizeAwarded = false;
+    stateNet.lastHudHtml = '';
     grid.forEach(g => {
       const cur = stateNet.roster.get(g.peerId);
       if (cur) { cur.gridSlot = g.gridSlot; cur.finishTime = null; }
+      else stateNet.roster.set(g.peerId, Object.assign({}, g));
     });
 
     const overlay = document.getElementById('sessionOverlay');
@@ -720,7 +848,7 @@
     document.getElementById('onlineLobbyOverlay').style.display = 'none';
     updateReturnBanner();
     title.textContent = 'GRILLE DE DÉPART OFFICIELLE (EN LIGNE)';
-    copy.textContent = `Tu pars P${myEntry.gridSlot + 1} · Mise en grille dans 3 secondes...`;
+    copy.textContent = `Tu pars P${myEntry.gridSlot + 1} · Préparation de la piste et mise en grille...`;
     results.innerHTML = `<table class="result-grid"><thead><tr><th>GRILLE</th><th>PILOTE</th><th>VOITURE</th><th>QUALIF</th></tr></thead><tbody>` +
       grid.map((g, i) => `
         <tr class="${g.peerId === stateNet.myPeerId ? 'player' : ''}">
@@ -733,26 +861,34 @@
     actions.innerHTML = '';
     overlay.style.display = 'flex';
 
+    // Prépare circuit, météo et voitures distantes PENDANT l'écran de grille (et non après !) pour un départ simultané
+    const t0 = performance.now();
+    api.setGameMode('online', true);
+    ensureTrackAndWeatherNow(stateNet.config);
+    spawnOrReuseRemoteCars(grid, stateNet.config.collisions === 'ghost');
+    const prepElapsed = performance.now() - t0;
+    const waitMs = Math.max(400, (Number.isFinite(delayMs) ? delayMs : 3200) - prepElapsed);
+
     stateNet.gridLaunchTimer = setTimeout(() => {
       stateNet.gridLaunchTimer = null;
       if (!stateNet.connected) return;
       stateNet.phase = 'race';
-      api.setGameMode('online', true);
-      api.selectCircuit(stateNet.config.circuit, true);
-      api.applyWeatherMode(Number(stateNet.config.weather) || 0);
-      api.initAudio();
+      safeInitAudio();
       api.startGame({ isQualif: false, isOnline: true, gridSlot: myEntry.gridSlot, raceLaps: Number(stateNet.config.laps) || 3 });
-      spawnRemoteCars(grid, stateNet.config.collisions === 'ghost');
+      // Ré-assure la position de grille des voitures déjà prêtes sans les reconstruire
+      spawnOrReuseRemoteCars(grid, stateNet.config.collisions === 'ghost');
       const posHud = document.getElementById('racePositionHud');
       if (posHud) posHud.style.display = 'block';
-    }, 3200);
+    }, waitMs);
   }
 
   function enterOnlineQualif(cfg, players) {
     const api = global.GTGameAPI;
+    if (stateNet.preloadTimer) { clearTimeout(stateNet.preloadTimer); stateNet.preloadTimer = null; }
     stateNet.phase = 'qualif';
     stateNet.config = Object.assign({}, stateNet.config, cfg);
     stateNet.qualifGraceEndsAt = 0;
+    stateNet.lastHudHtml = '';
     if (Array.isArray(players)) {
       players.forEach(p => {
         p.qualifDone = false; p.qualifTime = null; p.qualifReset = false;
@@ -762,11 +898,10 @@
     document.getElementById('onlineLobbyOverlay').style.display = 'none';
     updateReturnBanner();
     api.setGameMode('online', true);
-    api.selectCircuit(stateNet.config.circuit, true);
-    api.applyWeatherMode(Number(stateNet.config.weather) || 0);
-    api.initAudio();
+    ensureTrackAndWeatherNow(stateNet.config);
+    safeInitAudio();
     api.startGame({ isQualif: true, isOnline: true, raceLaps: Number(stateNet.config.laps) || 3 });
-    spawnRemoteCars(Array.from(stateNet.roster.values()), true);
+    spawnOrReuseRemoteCars(Array.from(stateNet.roster.values()), true);
     const posHud = document.getElementById('racePositionHud');
     if (posHud) posHud.style.display = 'block';
   }
@@ -818,8 +953,10 @@
 
   function returnEveryoneToLobby() {
     const api = global.GTGameAPI;
+    if (stateNet.gridLaunchTimer) { clearTimeout(stateNet.gridLaunchTimer); stateNet.gridLaunchTimer = null; }
     clearRemoteCars();
     stateNet.phase = 'lobby';
+    stateNet.lastHudHtml = '';
     stateNet.roster.forEach(p => {
       p.ready = false; p.qualifDone = false; p.qualifTime = null; p.qualifReset = false; p.finishTime = null;
     });
@@ -827,10 +964,23 @@
     const posHud = document.getElementById('racePositionHud');
     if (posHud) posHud.style.display = 'none';
     openOnlineLobbyModal();
-    renderLobbyUI();
+    renderLobbyUI(true);
   }
 
-  function applySingleRemoteState(peerId, s) {
+  // Décodage paquet STATE compact (tableau 12 nombres = -64% de bande passante) ou objet rétrocompatible
+  function decodeCompactState(raw) {
+    if (Array.isArray(raw)) {
+      return {
+        x: raw[0] || 0, z: raw[1] || 0, yw: raw[2] || 0, u: raw[3] || 0,
+        st: raw[4] || 0, br: raw[5] || 0, t: raw[6] || 0, lp: raw[7] || 1,
+        pr: !!raw[8], d: raw[9] || 0, fn: !!raw[10], ft: raw[11] !== undefined ? raw[11] : null
+      };
+    }
+    return raw;
+  }
+
+  function applySingleRemoteState(peerId, rawS) {
+    const s = decodeCompactState(rawS);
     if (!s || peerId === stateNet.myPeerId) return;
     const rc = stateNet.remoteCars.get(peerId);
     if (rc) {
@@ -850,7 +1000,7 @@
 
   function dispatchIncoming(fromPeerId, msg) {
     if (!msg || !msg.type) return;
-    if (msg.type === 'STATE') {
+    if (msg.type === 'S' || msg.type === 'STATE') {
       if (stateNet.isHost) stateNet.lastSeen.set(fromPeerId, Date.now());
       else if (fromPeerId === stateNet.hostPeerId) stateNet.hostLastSeen = Date.now();
       applySingleRemoteState(fromPeerId, msg.s);
@@ -858,6 +1008,19 @@
     }
     if (stateNet.isHost) handleHostMessage(fromPeerId, msg);
     else handleGuestMessage(fromPeerId, msg);
+  }
+
+  function sendPhaseSyncToGuest(peerId) {
+    if (!stateNet.isHost) return;
+    const players = Array.from(stateNet.roster.values());
+    if (stateNet.phase === 'lobby') {
+      broadcastFromHost({ type: 'LOBBY_STATE', config: stateNet.config, players, phase: 'lobby', seq: stateNet.phaseSeq }, peerId);
+    } else if (stateNet.phase === 'qualif') {
+      broadcastFromHost({ type: 'PHASE_QUALIF', config: stateNet.config, players, seq: stateNet.phaseSeq }, peerId);
+    } else if (stateNet.phase === 'grid' || stateNet.phase === 'race') {
+      const remDelay = Math.max(400, stateNet.gridStartsAt - Date.now());
+      broadcastFromHost({ type: 'PHASE_GRID', config: stateNet.config, grid: stateNet.gridEntries, seq: stateNet.phaseSeq, delayMs: stateNet.phase === 'grid' ? remDelay : 500 }, peerId);
+    }
   }
 
   function handleHostMessage(fromPeerId, msg) {
@@ -873,27 +1036,31 @@
         broadcastFromHost({ type: 'REJECT', reason: 'Le salon est complet (6/6).' }, fromPeerId);
         return;
       }
-      const alreadyIn = stateNet.roster.has(fromPeerId);
-      const prof = Object.assign({}, msg.profile, { peerId: fromPeerId, ready: false, ping: 0 });
+      const existing = stateNet.roster.get(fromPeerId);
+      const prof = Object.assign({}, msg.profile, { peerId: fromPeerId, ready: existing ? existing.ready : false, ping: existing ? existing.ping : 0 });
       stateNet.roster.set(fromPeerId, prof);
       const players = Array.from(stateNet.roster.values());
-      broadcastFromHost({ type: 'WELCOME', config: stateNet.config, players, phase: stateNet.phase }, fromPeerId);
-      if (!alreadyIn) {
+      broadcastFromHost({ type: 'WELCOME', config: stateNet.config, players, phase: stateNet.phase, seq: stateNet.phaseSeq }, fromPeerId);
+      if (!existing) {
         appendChat('', `${prof.name} a rejoint le salon.`, true);
         broadcastFromHost({ type: 'CHAT', system: true, text: `${prof.name} a rejoint le salon.` });
+        broadcastLobbySnapshot();
       }
-      broadcastLobbySnapshot();
+    } else if (msg.type === 'SYNC_REQ') {
+      if (stateNet.roster.has(fromPeerId)) {
+        sendPhaseSyncToGuest(fromPeerId);
+      }
     } else if (msg.type === 'BYE') {
       removeRemotePeer(fromPeerId);
     } else if (msg.type === 'UPDATE_PROFILE') {
       const cur = stateNet.roster.get(fromPeerId);
       if (cur) {
         Object.assign(cur, msg.profile, { peerId: fromPeerId, ready: cur.ready });
-        broadcastLobbySnapshot();
+        if (stateNet.phase === 'lobby') broadcastLobbySnapshot();
       }
     } else if (msg.type === 'READY') {
       const cur = stateNet.roster.get(fromPeerId);
-      if (cur) {
+      if (cur && stateNet.phase === 'lobby') {
         cur.ready = !!msg.ready;
         broadcastLobbySnapshot();
       }
@@ -908,7 +1075,10 @@
       broadcastFromHost({ type: 'PONG', ts: msg.ts }, fromPeerId);
     } else if (msg.type === 'PING_REPORT') {
       const cur = stateNet.roster.get(fromPeerId);
-      if (cur) { cur.ping = Math.round(msg.ping || 0); renderLobbyUI(); }
+      if (cur) {
+        cur.ping = Math.round(msg.ping || 0);
+        if (stateNet.phase === 'lobby') renderLobbyUI();
+      }
     } else if (msg.type === 'QUALIF_RESULT') {
       const cur = stateNet.roster.get(fromPeerId);
       if (cur) {
@@ -935,7 +1105,7 @@
       const reason = msg.reason || 'Connexion refusée par le salon.';
       disconnectSilent();
       setStatus(reason, 'error');
-      renderLobbyUI();
+      renderLobbyUI(true);
       return;
     }
     if (msg.type === 'WELCOME') {
@@ -943,6 +1113,7 @@
       const wasConnected = stateNet.connected;
       stateNet.connected = true;
       stateNet.phase = msg.phase || 'lobby';
+      if (Number.isInteger(msg.seq)) stateNet.lastHostPhaseSeq = msg.seq;
       stateNet.config = Object.assign({}, stateNet.config, msg.config);
       stateNet.roster.clear();
       (msg.players || []).forEach(p => stateNet.roster.set(p.peerId, p));
@@ -952,7 +1123,8 @@
         appendChat('', `Connecté au salon ${stateNet.roomCode}.`, true);
         startHeartbeatLoop();
       }
-      renderLobbyUI();
+      renderLobbyUI(true);
+      scheduleGuestPreload(stateNet.config);
       return;
     }
     if (msg.type === 'HOST_CLOSED') {
@@ -966,13 +1138,21 @@
     if (!stateNet.connected) return;
 
     if (msg.type === 'HOST_HB') {
+      if (Number.isInteger(msg.seq) && msg.seq !== stateNet.lastHostPhaseSeq) {
+        requestPhaseSync();
+      }
       return;
+    } else if (msg.type === 'PEER_LEFT') {
+      removeRemotePeer(msg.peerId);
     } else if (msg.type === 'LOBBY_STATE') {
+      if (stateNet.phase !== 'lobby' && msg.phase !== 'lobby') return;
+      if (Number.isInteger(msg.seq)) stateNet.lastHostPhaseSeq = msg.seq;
       stateNet.config = Object.assign({}, stateNet.config, msg.config);
       stateNet.roster.clear();
       (msg.players || []).forEach(p => stateNet.roster.set(p.peerId, p));
       if (msg.phase === 'lobby') stateNet.phase = 'lobby';
       renderLobbyUI();
+      scheduleGuestPreload(stateNet.config);
     } else if (msg.type === 'CHAT') {
       if (msg.origFrom && msg.origFrom === stateNet.myPeerId) return;
       appendChat(msg.author || '', msg.text || '', !!msg.system);
@@ -980,8 +1160,12 @@
       const rtt = Math.max(1, Math.round(performance.now() - (msg.ts || 0)));
       const me = stateNet.roster.get(stateNet.myPeerId);
       if (me) me.ping = rtt;
-      sendToHost({ type: 'PING_REPORT', ping: rtt });
+      if (stateNet.phase === 'lobby') sendToHost({ type: 'PING_REPORT', ping: rtt });
     } else if (msg.type === 'PHASE_QUALIF') {
+      if (Number.isInteger(msg.seq)) {
+        if (msg.seq === stateNet.lastHostPhaseSeq && stateNet.phase === 'qualif') return;
+        stateNet.lastHostPhaseSeq = msg.seq;
+      }
       enterOnlineQualif(msg.config, msg.players);
     } else if (msg.type === 'QUALIF_PROGRESS') {
       stateNet.qualifGraceEndsAt = msg.graceEndsAt || 0;
@@ -989,12 +1173,17 @@
       const me = stateNet.roster.get(stateNet.myPeerId);
       if (me && me.qualifDone) renderOnlineQualifWaitOverlay();
     } else if (msg.type === 'PHASE_GRID') {
-      enterGridAndStartRace(msg.grid || [], msg.config || stateNet.config);
+      if (Number.isInteger(msg.seq)) {
+        if (msg.seq === stateNet.lastHostPhaseSeq && (stateNet.phase === 'grid' || stateNet.phase === 'race')) return;
+        stateNet.lastHostPhaseSeq = msg.seq;
+      }
+      enterGridAndStartRace(msg.grid || [], msg.config || stateNet.config, msg.delayMs);
     } else if (msg.type === 'PEER_FINISHED') {
       const p = stateNet.roster.get(msg.peerId);
       if (p) p.finishTime = msg.time;
       if (global.GTGameAPI.isFinished && stateNet.phase === 'race') renderOnlineFinishOverlay();
     } else if (msg.type === 'RETURN_LOBBY') {
+      if (Number.isInteger(msg.seq)) stateNet.lastHostPhaseSeq = msg.seq;
       returnEveryoneToLobby();
     }
   }
@@ -1005,17 +1194,22 @@
       if (!stateNet.connected) return;
       const now = Date.now();
       if (stateNet.isHost) {
-        broadcastFromHost({ type: 'HOST_HB' });
+        broadcastFromHost({ type: 'HOST_HB', phase: stateNet.phase, seq: stateNet.phaseSeq });
         const stale = [];
         stateNet.roster.forEach((_p, pid) => {
           if (pid === stateNet.myPeerId) return;
           const last = stateNet.lastSeen.get(pid) || now;
-          if (now - last > 12000) stale.push(pid);
+          if (now - last > 30000) stale.push(pid);
         });
         stale.forEach(pid => removeRemotePeer(pid));
       } else {
-        sendToHost({ type: 'PING', ts: performance.now() });
-        if (stateNet.hostLastSeen > 0 && now - stateNet.hostLastSeen > 14000) {
+        // En salon : mesure de ping ; en course : simple keep-alive léger si nécessaire
+        if (stateNet.phase === 'lobby') {
+          sendToHost({ type: 'PING', ts: performance.now() });
+        } else {
+          sendToHost({ type: 'PING', ts: 0 });
+        }
+        if (stateNet.hostLastSeen > 0 && now - stateNet.hostLastSeen > 35000) {
           const wasPlaying = global.GTGameAPI.isPlaying;
           disconnectSilent();
           setStatus("L'hôte ne répond plus (salon fermé ou réseau coupé).", 'error');
@@ -1023,7 +1217,7 @@
           openOnlineLobbyModal();
         }
       }
-    }, 2500);
+    }, 3000);
   }
 
   /* ==================== CRÉER / REJOINDRE / QUITTER ==================== */
@@ -1042,6 +1236,7 @@
       stateNet.roomCode = code;
       stateNet.hostPeerId = hostId;
       stateNet.myPeerId = hostId;
+      stateNet.phaseSeq = 0;
       stateNet.config = {
         circuit: global.GTGameAPI.activeCircuitId || 'magnycours',
         weather: global.GTGameAPI.weatherMode || 0,
@@ -1063,7 +1258,7 @@
         const log = document.getElementById('onlineChatLog'); if (log) log.innerHTML = '';
         appendChat('', `Salon privé ${code} créé (${tr.label}). En attente de tes amis...`, true);
         startHeartbeatLoop();
-        renderLobbyUI();
+        renderLobbyUI(true);
         return;
       } catch (err) {
         lastErr = err;
@@ -1071,7 +1266,7 @@
     }
     disconnectSilent();
     setStatus(lastErr ? `Impossible d'ouvrir un salon (${lastErr.message}). Vérifie ta connexion Internet.` : 'Impossible de créer le salon.', 'error');
-    renderLobbyUI();
+    renderLobbyUI(true);
   }
 
   async function joinRoom(forcedCode) {
@@ -1091,6 +1286,7 @@
     stateNet.hostPeerId = 'h-' + raw;
     stateNet.myPeerId = guestId;
     stateNet.hostLastSeen = Date.now();
+    stateNet.lastHostPhaseSeq = -1;
     setStatus(`Connexion au salon ${raw} (${tr.label})...`, 'info');
 
     try {
@@ -1102,12 +1298,12 @@
       const sendHello = () => {
         if (stateNet.sessionToken !== token || stateNet.connected) return;
         tries++;
-        sendPacket(stateNet.hostPeerId, { type: 'HELLO', profile: myProf });
+        sendPacket(stateNet.hostPeerId, { type: 'HELLO', profile: myProf }, false);
         if (tries >= 6) {
           if (stateNet.joinRetryTimer) { clearInterval(stateNet.joinRetryTimer); stateNet.joinRetryTimer = null; }
           disconnectSilent();
           setStatus(`Aucun salon actif trouvé pour le code ${raw}. Vérifie le code (l'hôte doit laisser son salon ouvert).`, 'error');
-          renderLobbyUI();
+          renderLobbyUI(true);
         }
       };
       sendHello();
@@ -1116,20 +1312,21 @@
       if (stateNet.sessionToken !== token) return;
       disconnectSilent();
       setStatus(`Connexion impossible au salon ${raw} (${err && err.message ? err.message : 'réseau bloqué'}).`, 'error');
-      renderLobbyUI();
+      renderLobbyUI(true);
     }
   }
 
   function disconnectSilent(notifyPeers) {
     if (notifyPeers && stateNet.connected && stateNet.channel && stateNet.channel.isOpen()) {
-      if (stateNet.isHost) sendPacket('*', { type: 'HOST_CLOSED' });
-      else sendPacket(stateNet.hostPeerId, { type: 'BYE' });
+      if (stateNet.isHost) sendPacket('*', { type: 'HOST_CLOSED' }, false);
+      else sendPacket(stateNet.hostPeerId, { type: 'BYE' }, false);
     }
     stateNet.sessionToken++;
     if (stateNet.qualifGraceTimer) { clearTimeout(stateNet.qualifGraceTimer); stateNet.qualifGraceTimer = null; }
     if (stateNet.gridLaunchTimer) { clearTimeout(stateNet.gridLaunchTimer); stateNet.gridLaunchTimer = null; }
     if (stateNet.heartbeatTimer) { clearInterval(stateNet.heartbeatTimer); stateNet.heartbeatTimer = null; }
     if (stateNet.joinRetryTimer) { clearInterval(stateNet.joinRetryTimer); stateNet.joinRetryTimer = null; }
+    if (stateNet.preloadTimer) { clearTimeout(stateNet.preloadTimer); stateNet.preloadTimer = null; }
     clearRemoteCars();
     if (stateNet.channel) { try { stateNet.channel.close(); } catch (_) {} stateNet.channel = null; }
     stateNet.connected = false;
@@ -1137,7 +1334,10 @@
     stateNet.roomCode = '';
     stateNet.hostPeerId = '';
     stateNet.phase = 'idle';
+    stateNet.phaseSeq = 0;
+    stateNet.lastHostPhaseSeq = -1;
     stateNet.hostLastSeen = 0;
+    stateNet.lastHudHtml = '';
     stateNet.roster.clear();
     stateNet.lastSeen.clear();
     updateReturnBanner();
@@ -1146,7 +1346,7 @@
   function leaveRoom() {
     disconnectSilent(true);
     setStatus('Salon quitté.', 'info');
-    renderLobbyUI();
+    renderLobbyUI(true);
   }
 
   function leaveToMenu() {
@@ -1182,6 +1382,8 @@
       collisions: document.getElementById('onlineCollisionSel').value === 'soft' ? 'soft' : 'ghost'
     };
     broadcastLobbySnapshot();
+    // L'hôte précharge aussi en arrière-plan pour un départ instantané
+    scheduleGuestPreload(stateNet.config);
   }
 
   function toggleReady() {
@@ -1197,20 +1399,24 @@
     if (!stateNet.isHost || !stateNet.connected) return;
     syncMyCarFromGarage();
     const players = Array.from(stateNet.roster.values());
+    stateNet.phaseSeq++;
     if (stateNet.config.format === 'qualif') {
       players.forEach(p => { p.qualifDone = false; p.qualifTime = null; p.qualifReset = false; p.finishTime = null; });
-      broadcastFromHost({ type: 'PHASE_QUALIF', config: stateNet.config, players });
+      broadcastFromHost({ type: 'PHASE_QUALIF', config: stateNet.config, players, seq: stateNet.phaseSeq });
       enterOnlineQualif(stateNet.config, players);
     } else {
       const grid = players.map((p, idx) => Object.assign({}, p, { gridSlot: idx, qualifDone: false, qualifTime: null, qualifReset: false, finishTime: null }));
-      broadcastFromHost({ type: 'PHASE_GRID', config: stateNet.config, grid });
-      enterGridAndStartRace(grid, stateNet.config);
+      const delayMs = 3200;
+      stateNet.gridStartsAt = Date.now() + delayMs;
+      broadcastFromHost({ type: 'PHASE_GRID', config: stateNet.config, grid, seq: stateNet.phaseSeq, delayMs });
+      enterGridAndStartRace(grid, stateNet.config, delayMs);
     }
   }
 
   function hostReturnToLobby() {
     if (!stateNet.isHost) return;
-    broadcastFromHost({ type: 'RETURN_LOBBY' });
+    stateNet.phaseSeq++;
+    broadcastFromHost({ type: 'RETURN_LOBBY', seq: stateNet.phaseSeq });
     returnEveryoneToLobby();
   }
 
@@ -1262,29 +1468,35 @@
     }
   }
 
-  /* ==================== INTERPOLATION 60 FPS, CONTACTS, ASPIRATION & MINI-CARTE ==================== */
+  /* ==================== INTERPOLATION 60 FPS FLUIDE, CULLING & CONTACTS ==================== */
 
   function shortestAngleDiff(a, b) {
     return Math.atan2(Math.sin(b - a), Math.cos(b - a));
   }
 
-  function interpolateRemoteCars(dt, now) {
+  function interpolateRemoteCars(dt, now, playerX, playerZ) {
     const api = global.GTGameAPI;
-    const isWet = api.weatherMode === 3;
-    const lightPwr = api.weatherMode === 2 ? 0.95 : api.weatherMode === 3 ? 0.55 : api.weatherMode === 1 ? 0.36 : 0;
-    const smoothPos = 1 - Math.exp(-12 * dt);
-    const smoothYaw = 1 - Math.exp(-14 * dt);
+    const wMode = api.weatherMode;
+    const isWet = wMode === 3;
+    const lightPwr = wMode === 2 ? 0.95 : wMode === 3 ? 0.55 : wMode === 1 ? 0.36 : 0;
+    const smoothPos = 1 - Math.exp(-9.5 * dt);
+    const smoothYaw = 1 - Math.exp(-12.0 * dt);
+    const hasPlayerPos = Number.isFinite(playerX) && Number.isFinite(playerZ);
+
     stateNet.remoteCars.forEach(rc => {
       const p = rc.pose, t = rc.target;
-      const lead = Math.min(0.11, Math.max(0, (now - rc.lastRxAt) * 0.001));
+      const ageMs = Math.max(0, now - rc.lastRxAt);
+      // Extrapolation bornée douce (stoppée si le joueur freeze > 600 ms pour éviter les sorties de piste fantômes)
+      const lead = ageMs < 600 ? Math.min(0.055, ageMs * 0.001) : 0;
       const predX = t.x - Math.sin(t.yw) * t.u * lead;
       const predZ = t.z - Math.cos(t.yw) * t.u * lead;
-      const jumpSq = (predX - p.x) * (predX - p.x) + (predZ - p.z) * (predZ - p.z);
-      if (jumpSq > 144) {
+      const dx = predX - p.x, dz = predZ - p.z;
+      const jumpSq = dx * dx + dz * dz;
+      if (jumpSq > 1225) {
         p.x = predX; p.z = predZ; p.yw = t.yw;
       } else {
-        p.x += (predX - p.x) * smoothPos;
-        p.z += (predZ - p.z) * smoothPos;
+        p.x += dx * smoothPos;
+        p.z += dz * smoothPos;
         p.yw += shortestAngleDiff(p.yw, t.yw) * smoothYaw;
       }
       p.u += (t.u - p.u) * smoothPos;
@@ -1292,20 +1504,44 @@
       p.br = t.br; p.t = t.t; p.lp = t.lp; p.pr = t.pr; p.d = t.d;
       rc.visual.root.position.set(p.x, 0.02, p.z);
       rc.visual.root.rotation.y = p.yw;
-      rc.visual.wheels.forEach((w, idx) => {
-        if (w.userData.spinGroup) w.userData.spinGroup.rotation.x -= p.u * dt / 0.34;
-        if (idx < 2) w.rotation.y = Math.max(-0.5, Math.min(0.5, p.st * 2.4));
-      });
-      if (rc.visual.lightRig) rc.visual.lightRig.update(lightPwr, p.br ? 1 : 0, true, isWet ? 1 : 0);
+
+      let distSq = 0;
+      if (hasPlayerPos) {
+        const rx = p.x - playerX, rz = p.z - playerZ;
+        distSq = rx * rx + rz * rz;
+      }
+
+      // Culling distance : évite d'animer roues/phares/étiquettes quand un joueur est loin
+      if (!hasPlayerPos || distSq < 32400) { // < 180 m
+        const wheelSpin = p.u * dt / 0.34;
+        const steerRot = Math.max(-0.5, Math.min(0.5, p.st * 2.4));
+        const wheels = rc.visual.wheels;
+        for (let i = 0; i < wheels.length; i++) {
+          const w = wheels[i];
+          if (w.userData.spinGroup) w.userData.spinGroup.rotation.x -= wheelSpin;
+          if (i < 2) w.rotation.y = steerRot;
+        }
+      }
+      if (rc.nameplate) {
+        rc.nameplate.visible = !hasPlayerPos || distSq < 48400; // < 220 m
+      }
+      if (rc.visual.lightRig) {
+        const wantLightKey = (lightPwr > 0 ? 2 : 0) + (p.br ? 1 : 0) + (isWet ? 4 : 0);
+        if ((!hasPlayerPos || distSq < 25600) && (wantLightKey !== rc.lastLightState || lightPwr > 0)) {
+          rc.lastLightState = wantLightKey;
+          rc.visual.lightRig.update(lightPwr, p.br ? 1 : 0, true, isWet ? 1 : 0);
+        }
+      }
     });
   }
 
   function updateOnlineHud(now) {
-    if (now - stateNet.lastHudAt < 220) return;
+    if (now - stateNet.lastHudAt < 350) return;
     stateNet.lastHudAt = now;
     const hud = document.getElementById('racePositionHud');
     if (!hud) return;
     const api = global.GTGameAPI;
+    let html = '';
     if (stateNet.phase === 'qualif') {
       const players = Array.from(stateNet.roster.values()).slice().sort((a, b) => {
         const av = a.qualifDone && !a.qualifReset && Number.isFinite(a.qualifTime);
@@ -1313,17 +1549,14 @@
         if (av && bv) return a.qualifTime - b.qualifTime;
         if (av) return -1; if (bv) return 1; return 0;
       });
-      hud.style.display = 'block';
-      hud.innerHTML = `<div class="race-title">⚡ QUALIF EN LIGNE · SALON ${stateNet.roomCode}</div>` +
+      html = `<div class="race-title">⚡ QUALIF EN LIGNE · ${stateNet.roomCode}</div>` +
         players.map((p, i) => {
           const val = p.qualifDone
             ? (p.qualifReset || p.qualifTime === null ? '✖ (R)' : api.formatTime(p.qualifTime))
             : 'En piste';
           return `<div class="race-row ${p.peerId === stateNet.myPeerId ? 'player' : ''}"><span>${i + 1} · ${escHtml(p.name)}</span><span>${val}</span></div>`;
         }).join('');
-      return;
-    }
-    if (stateNet.phase === 'race') {
+    } else if (stateNet.phase === 'race') {
       const rows = Array.from(stateNet.roster.values()).map(p => {
         const isMe = p.peerId === stateNet.myPeerId;
         const rc = stateNet.remoteCars.get(p.peerId);
@@ -1333,15 +1566,19 @@
         return { name: p.name, isMe, prog, fin: p.finishTime !== null };
       }).sort((a, b) => b.prog - a.prog);
       const rank = rows.findIndex(r => r.isMe) + 1;
-      hud.style.display = 'block';
-      hud.innerHTML = `<div class="race-title">🌐 ${rank === 1 ? '1er' : rank + 'e'} / ${rows.length} · TOUR ${Math.min(api.state.lap, stateNet.config.laps)} / ${stateNet.config.laps}</div>` +
+      html = `<div class="race-title">🌐 ${rank === 1 ? '1er' : rank + 'e'} / ${rows.length} · TOUR ${Math.min(api.state.lap, stateNet.config.laps)} / ${stateNet.config.laps}</div>` +
         rows.map((r, i) => `<div class="race-row ${r.isMe ? 'player' : ''}"><span>${i + 1} · ${escHtml(r.name)}</span><span>${r.fin ? 'ARR.' : ''}</span></div>`).join('');
+    }
+    if (html && html !== stateNet.lastHudHtml) {
+      stateNet.lastHudHtml = html;
+      hud.style.display = 'block';
+      hud.innerHTML = html;
     }
   }
 
-  function tick(dt, now, RP, SP, isBraking, hasFlame) {
+  function tick(dt, now, RP, SP, isBraking) {
     if (!stateNet.connected) return;
-    interpolateRemoteCars(dt, now);
+    interpolateRemoteCars(dt, now, RP.x, RP.z);
     const api = global.GTGameAPI;
 
     if (stateNet.phase === 'race' && stateNet.config.collisions === 'soft') {
@@ -1361,34 +1598,32 @@
       });
     }
 
-    const sendMs = (stateNet.transport && stateNet.transport.sendMs) || 55;
+    const sendMs = (stateNet.transport && stateNet.transport.sendMs) || 66;
     if (now - stateNet.lastSendAt >= sendMs) {
       stateNet.lastSendAt = now;
-      const myState = {
-        x: Math.round(RP.x * 100) / 100,
-        z: Math.round(RP.z * 100) / 100,
-        yw: Math.round(RP.yaw * 1000) / 1000,
-        u: Math.round(Math.max(0, SP.u) * 100) / 100,
-        v: Math.round(SP.v * 100) / 100,
-        st: Math.round(SP.delta * 1000) / 1000,
-        br: isBraking ? 1 : 0,
-        t: Math.round(SP.t * 10000) / 10000,
-        lp: api.state.lap,
-        pr: !!api.state.preLine,
-        d: Math.round(SP.d * 100) / 100,
-        fl: hasFlame ? 1 : 0,
-        fn: api.isFinished ? 1 : 0,
-        ft: api.isFinished ? api.state.sessionTime : null
-      };
-      // Diffusion directe 1 saut vers tous les pilotes du salon
-      sendPacket('*', { type: 'STATE', s: myState });
+      // Format tableau ultra-compact (~65 octets) avec protection anti-congestion WebSocket
+      const packed = [
+        Math.round(RP.x * 100) / 100,
+        Math.round(RP.z * 100) / 100,
+        Math.round(RP.yaw * 1000) / 1000,
+        Math.round(Math.max(0, SP.u) * 10) / 10,
+        Math.round(SP.delta * 100) / 100,
+        isBraking ? 1 : 0,
+        Math.round(SP.t * 10000) / 10000,
+        api.state.lap,
+        api.state.preLine ? 1 : 0,
+        Math.round(SP.d * 10) / 10,
+        api.isFinished ? 1 : 0,
+        api.isFinished ? Math.round(api.state.sessionTime * 100) / 100 : null
+      ];
+      sendPacket('*', { type: 'S', s: packed }, true);
     }
     updateOnlineHud(now);
   }
 
   function tickRemoteOnly(dt, now) {
     if (!stateNet.connected) return;
-    interpolateRemoteCars(dt, now);
+    interpolateRemoteCars(dt, now, NaN, NaN);
     updateOnlineHud(now);
   }
 
@@ -1433,7 +1668,7 @@
     if (stateNet.connected) syncMyCarFromGarage();
     else syncMyCarSummary();
     overlay.style.display = 'flex';
-    renderLobbyUI();
+    renderLobbyUI(true);
     updateReturnBanner();
   }
 
@@ -1454,12 +1689,14 @@
     }
   });
 
-  window.addEventListener('beforeunload', () => {
+  function sendGoodbyeOnExit() {
     if (stateNet.connected && stateNet.channel && stateNet.channel.isOpen()) {
-      if (stateNet.isHost) sendPacket('*', { type: 'HOST_CLOSED' });
-      else sendPacket(stateNet.hostPeerId, { type: 'BYE' });
+      if (stateNet.isHost) sendPacket('*', { type: 'HOST_CLOSED' }, false);
+      else sendPacket(stateNet.hostPeerId, { type: 'BYE' }, false);
     }
-  });
+  }
+  window.addEventListener('beforeunload', sendGoodbyeOnExit);
+  window.addEventListener('pagehide', sendGoodbyeOnExit);
 
   // Lien d'invitation direct : ?room=GW4829
   try {
