@@ -640,15 +640,14 @@
     });
   }
 
-  function paintKeyOf(p, ghosted, isTurbo) {
+  function paintKeyOf(p, ghosted) {
     const pa = p.paint || {};
     const tr = p.trim || {};
-    return `${p.carId || 'gt3rs'}_${pa.hex || 0}_${pa.finish || ''}_${tr.wheelHex || 0}_${tr.caliperHex || 0}_${tr.accentHex || 0}_${ghosted ? 'g' : 's'}_${isTurbo ? 't' : 'n'}`;
+    return `${p.carId || 'gt3rs'}_${pa.hex || 0}_${pa.finish || ''}_${tr.wheelHex || 0}_${tr.caliperHex || 0}_${tr.accentHex || 0}_${ghosted ? 'g' : 's'}`;
   }
 
   function spawnOrReuseRemoteCars(entries, ghosted, keepPose) {
     const api = global.GTGameAPI;
-    const isTurbo = !!(api.isTurbo60 && api.isTurbo60());
     const wantedIds = new Set();
     entries.forEach(p => { if (p.peerId !== stateNet.myPeerId) wantedIds.add(p.peerId); });
 
@@ -667,7 +666,7 @@
         : api.getGridSlotPose(Number.isFinite(p.gridSlot) ? p.gridSlot : idx);
       const posX = slotPose.sample.pos.x + slotPose.sample.right.x * slotPose.lane;
       const posZ = slotPose.sample.pos.z + slotPose.sample.right.z * slotPose.lane;
-      const pKey = paintKeyOf(p, ghosted, isTurbo);
+      const pKey = paintKeyOf(p, ghosted);
       let rc = stateNet.remoteCars.get(p.peerId);
 
       if (rc && rc.paintKey === pKey && rc.visual && rc.visual.root) {
@@ -692,7 +691,7 @@
 
       const paint = p.paint || { hex: 0xe54c38, metalness: 0.45, roughness: 0.22, clearcoat: 0.9, finish: 'metallic' };
       const trim = p.trim || { wheelHex: 0x222222, caliperHex: 0xef4444, accentHex: 0xdc2626 };
-      const visual = api.createRemoteCarVisual(p.carId || 'gt3rs', paint, trim, isTurbo, !!ghosted);
+      const visual = api.createRemoteCarVisual(p.carId || 'gt3rs', paint, trim, false, !!ghosted);
       const colHex = PLAYER_COLORS[idx % PLAYER_COLORS.length];
       const nameplate = makeNameplateSprite(p.name, colHex);
       visual.root.add(nameplate);
@@ -1682,6 +1681,7 @@
     if (stateNet.connected) syncMyCarFromGarage();
     else syncMyCarSummary();
     overlay.style.display = 'flex';
+    if (typeof global.updateGpuDiagnosticUI === 'function') global.updateGpuDiagnosticUI();
     renderLobbyUI(true);
     updateReturnBanner();
   }

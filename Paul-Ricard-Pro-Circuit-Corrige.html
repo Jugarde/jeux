@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%23111419%27/%3E%3Cpath d=%27M7 24V8h10a5 5 0 010 10H7m10 0 8 6%27 fill=%27none%27 stroke=%27%23e54c38%27 stroke-width=%273%27/%3E%3C/svg%3E">
 <title>Magny-Cours, Paul Ricard &amp; Le Mans GT Experience — Simulateur 3D</title>
-<link rel="stylesheet" href="styles/game.css?v=3.6">
+<link rel="stylesheet" href="styles/game.css?v=3.7">
 <style id="v32OnlineInlineStyle">
 #raceCountdown{flex-direction:column;gap:14px}
 .fia-start-lights{display:flex;gap:12px;padding:10px 18px;border-radius:12px;background:rgba(9,13,20,.92);border:1px solid rgba(255,255,255,.16);box-shadow:0 12px 32px rgba(0,0,0,.55)}
@@ -118,6 +118,11 @@
 .hud-fps-btn.turbo-on{border-color:#4ade80;background:rgba(22,163,74,.28);color:#bbf7d0}
 .online-turbo-pill{padding:7px 11px;border-radius:999px;border:1px solid rgba(56,189,248,.38);background:rgba(14,165,233,.12);color:#bae6fd;font-size:9.5px;font-weight:800;letter-spacing:.09em;cursor:pointer;white-space:nowrap}
 .online-turbo-pill.turbo-on{border-color:#4ade80;background:rgba(34,197,94,.24);color:#dcfce7}
+#gpuAccelBanner{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:320;display:none;align-items:center;gap:12px;max-width:min(780px,94vw);padding:10px 15px;border-radius:12px;background:rgba(38,24,7,.95);border:1px solid rgba(250,204,21,.68);color:#fef3c7;font-size:11.5px;line-height:1.4;box-shadow:0 14px 40px rgba(0,0,0,.65)}
+#gpuAccelBanner strong{color:#fde047}
+#gpuAccelBanner button{border:1px solid rgba(255,255,255,.28);border-radius:7px;background:rgba(255,255,255,.08);color:#fff;padding:4px 9px;font-size:11px;font-weight:800;cursor:pointer;flex-shrink:0}
+.online-gpu-tag{font-size:10.5px;color:#94a3b8;margin-left:auto}
+.online-gpu-tag.warn{color:#fde047;font-weight:700}
 @media(max-width:760px){
   .online-dialog{padding:18px 16px}
   .online-header h2{font-size:17px}
@@ -523,6 +528,7 @@
       <div class="online-note">
         <span class="online-note-ico" aria-hidden="true">i</span>
         <span>Connexion par WebSocket sécurisé (port HTTPS 443) : fonctionne directement sur GitHub Pages en Wi-Fi, 4G et réseaux d'école sans compte.</span>
+        <span class="online-gpu-tag" id="onlineGpuTag"></span>
       </div>
     </div>
 
@@ -610,6 +616,10 @@
     </div>
   </div>
 </div>
+<div id="gpuAccelBanner" role="status" aria-live="polite">
+  <span id="gpuAccelBannerText">⚠ Accélération matérielle WebGL désactivée.</span>
+  <button type="button" onclick="this.parentElement.style.display='none';window._gpuBannerDismissed=true">OK</button>
+</div>
 <div id="bootError" role="alert">
   <div class="boot-dialog"><h2>LE JEU N’A PAS PU DÉMARRER</h2><p id="bootErrorMessage">Une ressource graphique requise n’a pas pu être chargée.</p><button class="primary" type="button" onclick="location.reload()">RECHARGER</button></div>
 </div>
@@ -626,7 +636,7 @@
   <div class="settings-dialog">
     <div class="settings-header"><h2 id="settingsTitle">Réglages</h2><button class="icon-button" type="button" onclick="closeSettings()" aria-label="Fermer les réglages"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <label class="setting-row"><span>Météo &amp; horaire<small>Change immédiatement les conditions de piste et d’éclairage.</small></span><select id="weatherSetting"><option value="0">☀ Soleil</option><option value="1">🌅 Golden Hour</option><option value="2">🌙 Nuit 24H</option><option value="3">🌧 Pluie</option></select></label>
-    <label class="setting-row"><span>Qualité graphique<small>Ultra-Fluide (60 FPS) allège les voitures et décors pour les PC faibles.</small></span><select id="qualitySetting"><option value="ultra">⚡ Ultra-Fluide (60 FPS · PC faibles)</option><option value="performance">Fluidité</option><option value="balanced">Équilibrée</option><option value="high">Élevée</option></select></label>
+    <label class="setting-row"><span>Qualité graphique<small id="qualityGpuHint">Ultra-Fluide (60 FPS) coupe les ombres et abaisse la résolution en gardant voitures et décors.</small></span><select id="qualitySetting"><option value="ultra">⚡ Ultra-Fluide (60 FPS · PC faibles)</option><option value="performance">Fluidité</option><option value="balanced">Équilibrée</option><option value="high">Élevée</option></select></label>
     <label class="setting-row"><span>Résolution dynamique<small>Baisse la netteté si le PC ralentit, pour garder la fluidité.</small></span><input id="adaptiveSetting" type="checkbox" checked></label>
     <label class="setting-row"><span>Volume moteur</span><input id="volumeSetting" type="range" min="0" max="100" step="5" aria-label="Volume moteur"></label>
     <label class="setting-row"><span>Trajectoire idéale</span><input id="lineSetting" type="checkbox"></label>
@@ -666,7 +676,7 @@
 <!-- Three.js r128 vendored locally; see vendor/three-r128/LICENSE -->
 <script src="vendor/three-r128/three.min.js"></script>
 <script src="vendor/three-r128/GLTFLoader.js"></script>
-<script src="src/race-logic.js?v=3.6"></script>
+<script src="src/race-logic.js?v=3.7"></script>
 
 <script>
 
@@ -2181,7 +2191,7 @@ const skyMaterial = new THREE.ShaderMaterial({
     '}'
   ].join('\n'),
   fragmentShader: [
-    'precision mediump float;',
+    'precision highp float;',
     'uniform float uSkyMode;',
     'uniform float uSkyTime;',
     'uniform float uSkySimple;',
@@ -2687,9 +2697,37 @@ envScene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispos
 sunLight.shadow.bias = -0.00025; sunLight.shadow.normalBias = 0.028;
 var turbo60Active = false;
 var isSoftwareGPU = false;
+var detectedGpuName = '';
 var activeSceneryGroup = null;
 var activeOptionalDecor = [];
 var lastFpsUiAt = 0;
+
+function showGpuAccelWarning(reasonHtml) {
+  if (window._gpuBannerDismissed) return;
+  const el = document.getElementById('gpuAccelBanner');
+  const txt = document.getElementById('gpuAccelBannerText');
+  if (!el || !txt) return;
+  txt.innerHTML = reasonHtml;
+  el.style.display = 'flex';
+}
+
+function updateGpuDiagnosticUI() {
+  const shortGpu = detectedGpuName ? detectedGpuName.replace(/^ANGLE\s*\([^,]*,\s*/i, '').replace(/\s*Direct3D.*$/i, '').replace(/\)$/, '').slice(0, 48) : 'Inconnu';
+  const tag = document.getElementById('onlineGpuTag');
+  if (tag) {
+    tag.textContent = isSoftwareGPU ? `⚠ Rendu CPU (${shortGpu})` : `GPU : ${shortGpu}`;
+    tag.classList.toggle('warn', isSoftwareGPU);
+  }
+  const hint = document.getElementById('qualityGpuHint');
+  if (hint) {
+    hint.textContent = isSoftwareGPU
+      ? `⚠ Navigateur en mode CPU (${shortGpu}) ! Active "Accélération graphique" dans Chrome/Opera/Edge pour 60 FPS.`
+      : `GPU détecté : ${shortGpu} · Ultra-Fluide coupe les ombres et abaisse la résolution en gardant voitures et décors.`;
+  }
+  if (isSoftwareGPU) {
+    showGpuAccelWarning(`<strong>⚠ Ton navigateur utilise le processeur (${shortGpu}) au lieu de ta carte graphique !</strong> Active <b>« Accélération graphique / matérielle »</b> dans <i>Paramètres → Système</i> de Chrome / Opera GX / Edge puis redémarre le navigateur pour jouer à 60+ FPS.`);
+  }
+}
 
 function syncTurboButtonsUI() {
   const hudBtn = document.getElementById('hudFpsBtn');
@@ -2707,10 +2745,10 @@ function syncTurboButtonsUI() {
 }
 
 function applyTurboDecorVisibility() {
-  const showDecor = !turbo60Active;
-  if (activeSceneryGroup) activeSceneryGroup.visible = showDecor;
+  // Ne masque jamais les voitures, ni les décors/tribunes/arbres : tout reste 100% visible !
+  if (activeSceneryGroup) activeSceneryGroup.visible = true;
   for (let i = 0; i < activeOptionalDecor.length; i++) {
-    if (activeOptionalDecor[i]) activeOptionalDecor[i].visible = showDecor;
+    if (activeOptionalDecor[i]) activeOptionalDecor[i].visible = true;
   }
 }
 
@@ -2722,20 +2760,14 @@ window.setTurbo60Mode = function(enabled, isAuto, skipQualitySync) {
   if (next) {
     renderer.shadowMap.enabled = false;
     AdaptRes.shadowsOff = true;
-    const targetBase = isSoftwareGPU ? 0.45 : 0.58;
+    const targetBase = isSoftwareGPU ? 0.45 : 0.55;
     AdaptRes.base = Math.min(AdaptRes.base, targetBase);
     AdaptRes.scale = 1;
     AdaptRes.apply();
-    if (TireFX && TireFX.reset) TireFX.reset();
-    if (SparkFX && SparkFX.reset) SparkFX.reset();
+    if (typeof TireFX !== 'undefined' && TireFX && TireFX.reset) TireFX.reset();
+    if (typeof SparkFX !== 'undefined' && SparkFX && SparkFX.reset) SparkFX.reset();
   }
   applyTurboDecorVisibility();
-  if (changed && typeof currentCar !== 'undefined' && currentCar) {
-    if (isPlaying || next) buildPlayerCarMesh(currentCar);
-    if (window.OnlineMultiplayer && window.OnlineMultiplayer.rebuildRemoteCarsForQuality) {
-      window.OnlineMultiplayer.rebuildRemoteCarsForQuality();
-    }
-  }
   applyScenePresentation();
   syncTurboButtonsUI();
   if (!skipQualitySync && typeof uiPreferences !== 'undefined') {
@@ -2751,7 +2783,7 @@ window.setTurbo60Mode = function(enabled, isAuto, skipQualitySync) {
   }
   if (isAuto && changed) {
     const rn = document.getElementById('raceNotice');
-    if (rn) rn.textContent = '⚡ Mode Ultra-Fluide 60 FPS activé automatiquement (PC ralenti détecté)';
+    if (rn) rn.textContent = '⚡ Mode Ultra-Fluide activé (ombres coupées + résolution allégée, voitures & décors conservés)';
   }
 };
 
@@ -2765,7 +2797,7 @@ window.toggleTurbo60Mode = function() {
     window.setTurbo60Mode(next, false, true);
   }
   const rn = document.getElementById('raceNotice');
-  if (rn && isPlaying) rn.textContent = next ? '⚡ Mode Ultra-Fluide 60 FPS activé' : 'Mode graphique standard rétabli';
+  if (rn && isPlaying) rn.textContent = next ? '⚡ Mode Ultra-Fluide activé (voitures & décors conservés)' : 'Mode graphique standard rétabli';
 };
 
 function applyScenePresentation() {
@@ -2773,9 +2805,8 @@ function applyScenePresentation() {
   studioFill.visible = !isPlaying;
   studioRim.visible = !isPlaying;
   if (playerContactShadow) playerContactShadow.visible = isPlaying;
-  scene.environment = (turbo60Active && isPlaying) ? null : (isPlaying ? racingEnvironment : studioEnvironment);
-  const desiredFar = (turbo60Active && isPlaying) ? 2200 : 9000;
-  if (camera.far !== desiredFar) { camera.far = desiredFar; camera.updateProjectionMatrix(); }
+  scene.environment = isPlaying ? racingEnvironment : studioEnvironment;
+  if (camera.far !== 9000) { camera.far = 9000; camera.updateProjectionMatrix(); }
   skyMaterial.uniforms.uSkySimple.value = (turbo60Active && isPlaying) ? 1 : 0;
   applyTurboDecorVisibility();
   if (!isPlaying) {
@@ -2794,12 +2825,12 @@ function applyScenePresentation() {
     sunLight.color.setHex(0xfff7ec);
     renderer.toneMappingExposure = 1.08;
   } else {
-    scene.fog.near = turbo60Active ? 520 : [950, 580, 450, 190][weatherMode];
-    scene.fog.far = turbo60Active ? 1950 : [5400, 4200, 2400, 1350][weatherMode];
+    scene.fog.near = [950, 580, 450, 190][weatherMode];
+    scene.fog.far = [5400, 4200, 2400, 1350][weatherMode];
     scene.fog.color.setHex([0xb6cde0, 0xd97d4a, 0x091122, 0x5a6875][weatherMode]);
     hemiLight.color.setHex([0xdceeff, 0x8aa2dc, 0x3d5c94, 0x9eb0c2][weatherMode]);
     hemiLight.groundColor.setHex([0x5b5d4e, 0x6b3e28, 0x10141c, 0x323a42][weatherMode]);
-    hemiLight.intensity = turbo60Active ? [1.22, 0.96, 0.55, 1.05][weatherMode] : [0.95, 0.72, 0.30, 0.85][weatherMode];
+    hemiLight.intensity = [0.95, 0.72, 0.30, 0.85][weatherMode];
     const sOff = WEATHER_SUN_OFFSETS[weatherMode] || WEATHER_SUN_OFFSETS[0];
     sunLight.position.set(sOff[0], sOff[1], sOff[2]);
     sunLight.shadow.camera.left = -dShadow; sunLight.shadow.camera.right = dShadow;
@@ -4612,7 +4643,7 @@ function buildFull3DCircuit() {
     });
   }
   addInstances(scrubGeometry, scrubMaterial, scrubInstances, false);
-  scenery.visible = !turbo60Active;
+  scenery.visible = true;
   activeSceneryGroup = scenery;
   activeOptionalDecor = [];
   circuitWorldContainer.add(scenery);
@@ -4772,7 +4803,6 @@ function buildFull3DCircuit() {
     }
     seats.count = seatIndex;
     seats.instanceMatrix.needsUpdate = true;
-    seats.visible = !turbo60Active;
     activeOptionalDecor.push(seats);
     stand.add(seats);
 
@@ -4810,7 +4840,6 @@ function buildFull3DCircuit() {
         });
         imTorso.count = people.length; imTorso.instanceMatrix.needsUpdate = true; if (imTorso.instanceColor) imTorso.instanceColor.needsUpdate = true;
         imHead.count = people.length; imHead.instanceMatrix.needsUpdate = true; if (imHead.instanceColor) imHead.instanceColor.needsUpdate = true;
-        imTorso.visible = !turbo60Active; imHead.visible = !turbo60Active;
         activeOptionalDecor.push(imTorso, imHead);
         stand.add(imTorso); stand.add(imHead);
       }
@@ -4915,7 +4944,6 @@ function buildFull3DCircuit() {
     const candidate = sample.pos.clone().addScaledVector(sample.right, item.side * item.offset);
     if (!isSceneryPointSafe(candidate, halfW + 14, false)) return;
     const mini = makeTracksideGroup(item.t, item.side, item.offset);
-    mini.visible = !turbo60Active;
     activeOptionalDecor.push(mini);
     addFacilityBox(mini, facilityMats.concrete, 0, 0.35, 0, 24, 0.7, 48);
     for (let row = 0; row < 5; row++) {
@@ -4977,7 +5005,7 @@ function buildFull3DCircuit() {
       posts.setMatrixAt(pi, postDummy.matrix);
     });
     posts.count = postCoords.length; posts.instanceMatrix.needsUpdate = true;
-    posts.visible = !turbo60Active; activeOptionalDecor.push(posts);
+    activeOptionalDecor.push(posts);
     circuitFacilities.add(posts);
     [0.65, 1.9, 3.15].forEach(height => {
       const rails = new THREE.InstancedMesh(fenceRailGeo, fenceMat, Math.max(1, M));
@@ -4999,7 +5027,7 @@ function buildFull3DCircuit() {
         rails.setMatrixAt(ri++, railDummy.matrix);
       }
       rails.count = ri; rails.instanceMatrix.needsUpdate = true;
-      rails.visible = !turbo60Active; activeOptionalDecor.push(rails);
+      activeOptionalDecor.push(rails);
       circuitFacilities.add(rails);
     });
   });
@@ -5193,7 +5221,7 @@ function buildFull3DCircuit() {
       const im = new THREE.InstancedMesh(tyreGeo, mat, arr.length);
       arr.forEach((m, idx) => im.setMatrixAt(idx, m));
       im.count = arr.length; im.instanceMatrix.needsUpdate = true;
-      im.visible = !turbo60Active; activeOptionalDecor.push(im);
+      activeOptionalDecor.push(im);
       circuitFacilities.add(im);
     });
   }
@@ -5244,7 +5272,7 @@ function buildFull3DCircuit() {
         md.updateMatrix();
         imGlow.setMatrixAt(idx, md.matrix);
       });
-      [imPole, imHead, imGlow].forEach(im => { im.count = poleCoords.length; im.instanceMatrix.needsUpdate = true; im.visible = !turbo60Active; activeOptionalDecor.push(im); circuitFacilities.add(im); });
+      [imPole, imHead, imGlow].forEach(im => { im.count = poleCoords.length; im.instanceMatrix.needsUpdate = true; activeOptionalDecor.push(im); circuitFacilities.add(im); });
     }
   }
 
@@ -5278,7 +5306,6 @@ function buildFull3DCircuit() {
       });
       imCab.count = postSpots.length; imCab.instanceMatrix.needsUpdate = true;
       imRoof.count = postSpots.length; imRoof.instanceMatrix.needsUpdate = true;
-      imCab.visible = !turbo60Active; imRoof.visible = !turbo60Active;
       activeOptionalDecor.push(imCab, imRoof);
       circuitFacilities.add(imCab); circuitFacilities.add(imRoof);
     }
@@ -6389,7 +6416,7 @@ function createLightweightGTCar(carId, paintSpec, trimSpec, ghosted) {
   return { root, body, wheels, lightRig, tailMat };
 }
 
-function buildPlayerCarMesh(carSpec, forceTrackMode) {
+function buildPlayerCarMesh(carSpec) {
   const oldPose = playerGroup ? {p:playerGroup.position.clone(),r:playerGroup.rotation.clone()} : null;
   if(playerGroup){scene.remove(playerGroup);disposeVehicle(playerGroup);}
 
@@ -6404,21 +6431,6 @@ function buildPlayerCarMesh(carSpec, forceTrackMode) {
   headlightBeamLeft = null;
   headlightBeamRight = null;
   playerLightRig = null;
-
-  // Mode Ultra-Fluide 60 FPS en piste (et en garage sur GPU logiciel) : châssis GT léger (~400 tris au lieu de 120 000 tris GLB)
-  if (turbo60Active && (isPlaying || forceTrackMode || isSoftwareGPU)) {
-    const pSpec = getCarPaintSpec(carSpec);
-    const tSpec = getCarTrimSpec(carSpec, true);
-    const lite = createLightweightGTCar(carSpec.id, pSpec, tSpec, false);
-    carBodyGroup = lite.body;
-    playerGroup = lite.root;
-    playerWheels = lite.wheels;
-    playerLightRig = lite.lightRig;
-    playerContactShadow = playerGroup.children.find(ch => ch.userData && ch.userData.isContactShadow) || null;
-    if (oldPose) { playerGroup.position.copy(oldPose.p); playerGroup.rotation.copy(oldPose.r); }
-    scene.add(playerGroup);
-    return;
-  }
 
   if ((carSpec.id==='gt3rs' && porscheGLBTemplate)||(carSpec.id==='gtr' && nissanGLBTemplate)||(carSpec.id==='m4' && m4GLBTemplate)) {
     const imported=carSpec.id==='gt3rs'?createFittedPorscheModel(porscheGLBTemplate):carSpec.id==='gtr'?createFittedNissanModel(nissanGLBTemplate):createFittedM4Model(m4GLBTemplate);
@@ -8428,7 +8440,7 @@ window.startGame = function(opts) {
   document.getElementById('carHudName').textContent = `${effCar.brand.toUpperCase()} ${effCar.name.toUpperCase()}` + (effCar.totalUpgradeLevel > 0 ? ` · NIV.${effCar.totalUpgradeLevel}` : '');
   updateWalletDisplays();
 
-  buildPlayerCarMesh(currentCar, true);
+  buildPlayerCarMesh(currentCar);
 
   const isQualif = !!o.isQualif;
   const isOnline = !!o.isOnline;
@@ -8942,8 +8954,9 @@ const SIM = createDrivingSim(true);
 function detectDefaultQuality() {
   try {
     const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
-    if (/llvmpipe|swiftshader|software|basic render|microsoft basic/i.test(name)) {
+    const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER) || '');
+    detectedGpuName = name || '';
+    if (/llvmpipe|swiftshader|software|basic render|microsoft basic|warp/i.test(name)) {
       isSoftwareGPU = true;
       return 'ultra';
     }
@@ -8951,7 +8964,7 @@ function detectDefaultQuality() {
   return 'balanced';
 }
 const AdaptRes = {
-  enabled: true, base: 1, scale: 1, cap: 1, ema: 16.7, hold: 0, calmSince: 0, lastUp: 0, capRelax: 0, slowSince: 0, verySlowSince: 0,
+  enabled: true, base: 1, scale: 1, cap: 1, ema: 16.7, hold: 0, calmSince: 0, lastUp: 0, capRelax: 0, slowSince: 0, verySlowSince: 0, warnSlowSince: 0,
   minRatio: 0.4, shadowsOff: false, lastApplied: 0, lastDown: null, cpuUntil: 0,
   ratio() { return Math.max(this.minRatio, this.base * this.scale); },
   apply() {
@@ -8960,7 +8973,7 @@ const AdaptRes = {
     this.lastApplied = r; renderer.setPixelRatio(r);
   },
   reset() {
-    this.scale = 1; this.cap = 1; this.ema = 16.7; this.calmSince = 0; this.slowSince = 0; this.verySlowSince = 0; this.shadowsOff = false; this.lastDown = null; this.cpuUntil = 0;
+    this.scale = 1; this.cap = 1; this.ema = 16.7; this.calmSince = 0; this.slowSince = 0; this.verySlowSince = 0; this.warnSlowSince = 0; this.shadowsOff = false; this.lastDown = null; this.cpuUntil = 0;
     this.hold = performance.now() + 1800; this.lastApplied = 0; this.apply();
   },
   tick(now, ms) {
@@ -8968,9 +8981,9 @@ const AdaptRes = {
     const sampleMs = Math.min(ms, 500);
     this.ema += (sampleMs - this.ema) * (1 - Math.exp(-sampleMs / 450));
 
-    // Escalade automatique vers Ultra-Fluide 60 FPS si le PC chute sous ~19 FPS (y compris 3 FPS !) pendant 2,2 s en jeu
-    if (isPlaying && !isPaused && !isFinished && !countdownStartedAt && !turbo60Active) {
-      if (this.ema > 52) {
+    // Escalade douce (non destructive : garde voitures & décors !) si < 19 FPS pendant 2,2 s en jeu
+    if (isPlaying && !isPaused && !isFinished && !countdownStartedAt) {
+      if (!turbo60Active && this.ema > 52) {
         if (!this.verySlowSince) this.verySlowSince = now;
         else if (now - this.verySlowSince > 2200) {
           this.verySlowSince = 0;
@@ -8980,8 +8993,21 @@ const AdaptRes = {
       } else {
         this.verySlowSince = 0;
       }
+      // Si toujours < 14 FPS même en mode Ultra-Fluide -> c'est l'accélération matérielle du navigateur qui est coupée !
+      if (turbo60Active && this.ema > 72) {
+        if (!this.warnSlowSince) this.warnSlowSince = now;
+        else if (now - this.warnSlowSince > 3500) {
+          this.warnSlowSince = 0;
+          const fpsNow = Math.max(1, Math.round(1000 / Math.max(4, this.ema)));
+          const gLabel = detectedGpuName ? ` (${detectedGpuName.slice(0, 42)})` : '';
+          showGpuAccelWarning(`<strong>⚠ Seulement ${fpsNow} FPS détectés${gLabel} !</strong> Ton navigateur tourne probablement sur le processeur au lieu de ta carte graphique. Active <b>« Accélération graphique / matérielle »</b> dans <i>Paramètres → Système</i> (Chrome / Opera GX / Edge) puis redémarre le navigateur !`);
+        }
+      } else {
+        this.warnSlowSince = 0;
+      }
     } else {
       this.verySlowSince = 0;
+      this.warnSlowSince = 0;
     }
 
     if (!this.enabled) { if (this.scale !== 1) { this.scale = 1; this.apply(); } return; }
@@ -9994,7 +10020,7 @@ function animate(now) {
   }
 
   shadowFrameCounter++;
-  if (renderer.shadowMap.enabled && (isPlaying ? (shadowFrameCounter % 2 === 0) : (shadowFrameCounter % 4 === 0))) {
+  if (renderer.shadowMap.enabled && (isPlaying ? (shadowFrameCounter % 3 === 0) : (shadowFrameCounter % 4 === 0))) {
     renderer.shadowMap.needsUpdate = true;
   }
   renderer.render(scene, camera);
@@ -10045,12 +10071,7 @@ window.GTGameAPI = {
   disposeVehicle,
   createCleanCarArchitecture,
   createCustomWheel,
-  createRemoteCarVisual(carId, paintSpec, trimSpec, forceLight, ghosted) {
-    // En mode Fantôme (Qualif / Fantômes) ou Mode 60 FPS : châssis GT léger (~400 tris au lieu de 120 000 tris GLB transparents) -> 300x plus léger !
-    if (ghosted || forceLight || turbo60Active) {
-      const lite = createLightweightGTCar(carId || 'gt3rs', paintSpec, trimSpec, !!ghosted);
-      return { root: lite.root, wheels: lite.wheels, lightRig: lite.lightRig, carId: carId || 'gt3rs', isLite: true };
-    }
+  createRemoteCarVisual(carId, paintSpec, trimSpec, _forceLight, ghosted) {
     const base = CARS.find(c => c.id === carId) || CARS[0];
     const carClone = Object.assign({}, base);
     const root = new THREE.Group();
@@ -10072,7 +10093,7 @@ window.GTGameAPI = {
       if (w) { w.forEach(wh => { root.add(wh); wheels.push(wh); }); }
       isGLB = true;
     } else {
-      const lite = createLightweightGTCar(carId || 'gt3rs', paintSpec, trimSpec, false);
+      const lite = createLightweightGTCar(carId || 'gt3rs', paintSpec, trimSpec, !!ghosted);
       return { root: lite.root, wheels: lite.wheels, lightRig: lite.lightRig, carId: carId || 'gt3rs', isLite: true };
     }
     prepareVehicleMaterials(root, carClone, isGLB, false);
@@ -10081,7 +10102,17 @@ window.GTGameAPI = {
       if (o.userData && o.userData.isContactShadow) return;
       o.castShadow = false; o.receiveShadow = false;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
-      mats.forEach(m => applyVehicleMaterialColor(m, paintSpec, trimSpec));
+      mats.forEach(m => {
+        applyVehicleMaterialColor(m, paintSpec, trimSpec);
+        if (ghosted) {
+          m.transparent = true;
+          m.opacity = 0.45;
+          m.depthWrite = false;
+          if ('clearcoat' in m) m.clearcoat = 0;
+          if ('envMapIntensity' in m) m.envMapIntensity = 0.25;
+          m.needsUpdate = true;
+        }
+      });
     });
     root.add(createTrackContactShadowMesh());
     const lightRig = attachRealisticCarLights(root, carId, false);
@@ -10133,8 +10164,8 @@ window.GTGameAPI = {
 
 requestAnimationFrame(animate);
 </script>
-<script src="src/interface.js?v=3.6"></script>
-<script src="src/multiplayer.js?v=3.6"></script>
+<script src="src/interface.js?v=3.7"></script>
+<script src="src/multiplayer.js?v=3.7"></script>
 
 
 

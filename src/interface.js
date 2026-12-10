@@ -49,6 +49,7 @@ window.openSettings = function(showControls) {
   overlay.style.display = 'flex';
   document.getElementById('controlsDetails').open = !!showControls;
   syncInterfacePreferences();
+  if (typeof updateGpuDiagnosticUI === 'function') updateGpuDiagnosticUI();
   overlay.querySelector('button').focus();
 };
 window.closeSettings = function() {
@@ -96,3 +97,4 @@ SIM.P.tc=SIM.P.abs=SIM.P.assist=uiPreferences.assists !== false;
 applyGraphicsQuality();
 syncInterfacePreferences();
 applyScenePresentation();
+if (typeof updateGpuDiagnosticUI === 'function') updateGpuDiagnosticUI();
