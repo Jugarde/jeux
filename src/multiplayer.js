@@ -1,53 +1,63 @@
-/* Multijoueur en ligne WebRTC P2P (Salon privé, Code court, Tour lancé Qualif + Vraie Grille + Course 20 Hz) */
+/* Multijoueur en ligne temps réel (Salon privé, Code court, Relais WebSocket HTTPS 443 + Fallback MQTT WSS) */
 (function (global) {
   'use strict';
 
-  const PEER_PREFIX = 'prgtv3-';
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const MAX_PLAYERS = 6;
-  const SEND_INTERVAL_MS = 50; // 20 Hz
   const QUALIF_GRACE_MS = 25000;
   const PLAYER_COLORS = ['#38bdf8', '#fb923c', '#a78bfa', '#4ade80', '#f472b6', '#facc15'];
   const PSEUDO_KEY = 'gt-online-pseudo-v3';
 
-  let peerJsPromise = null;
-  function loadPeerJS() {
-    if (global.Peer) return Promise.resolve(global.Peer);
-    if (peerJsPromise) return peerJsPromise;
+  // Transports triés par rapidité et compatibilité pare-feu (port 443 HTTPS prioritaire)
+  const TRANSPORTS = {
+    W: { code: 'W', label: 'Relais HTTPS 443', sendMs: 55, kind: 'itty' },
+    M: { code: 'M', label: 'Relais MQTT 443', sendMs: 90, kind: 'mqtt', url: 'wss://mqtt.eclipseprojects.io:443/mqtt' },
+    E: { code: 'E', label: 'Relais EMQX WSS', sendMs: 90, kind: 'mqtt', url: 'wss://broker.emqx.io:8084/mqtt' }
+  };
+  const TRANSPORT_ORDER = ['W', 'M', 'E'];
+
+  let mqttJsPromise = null;
+  function loadMqttJS() {
+    if (global.mqtt) return Promise.resolve(global.mqtt);
+    if (mqttJsPromise) return mqttJsPromise;
     const sources = [
-      'vendor/peerjs/peerjs.min.js',
-      'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
-      'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'
+      'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js',
+      'https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js'
     ];
-    peerJsPromise = new Promise((resolve, reject) => {
+    mqttJsPromise = new Promise((resolve, reject) => {
       let idx = 0;
       const tryNext = () => {
-        if (global.Peer) { resolve(global.Peer); return; }
+        if (global.mqtt) { resolve(global.mqtt); return; }
         if (idx >= sources.length) {
-          peerJsPromise = null;
-          reject(new Error('Impossible de charger le module réseau WebRTC (PeerJS). Vérifie ta connexion Internet.'));
+          mqttJsPromise = null;
+          reject(new Error('Impossible de charger le module MQTT WSS.'));
           return;
         }
         const s = document.createElement('script');
         s.src = sources[idx++];
         s.async = true;
-        s.onload = () => { if (global.Peer) resolve(global.Peer); else tryNext(); };
+        s.onload = () => { if (global.mqtt) resolve(global.mqtt); else tryNext(); };
         s.onerror = () => { s.remove(); tryNext(); };
         document.head.appendChild(s);
       };
       tryNext();
     });
-    return peerJsPromise;
+    return mqttJsPromise;
   }
 
   function escHtml(str) {
     return String(str || '').replace(/[&<>\x22\x27]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  function makeRoomCode() {
-    let out = 'GT';
+  function makeRoomCode(transportCode) {
+    let out = 'G' + (transportCode || 'W');
     for (let i = 0; i < 4; i++) out += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
     return out;
+  }
+
+  function transportFromCode(code) {
+    const ch = String(code || '').toUpperCase().charAt(1);
+    return TRANSPORTS[ch] || TRANSPORTS.W;
   }
 
   function getSavedPseudo() {
@@ -132,24 +142,28 @@
   }
 
   const stateNet = {
-    peer: null,
+    transport: TRANSPORTS.W,
+    channel: null,         // { send(obj), close(), isOpen() }
+    sessionToken: 0,
     isHost: false,
     roomCode: '',
+    hostPeerId: '',
     myPeerId: '',
     connected: false,
-    phase: 'idle', // idle | lobby | qualif | grid | race | finished
-    hostConn: null,
-    guestConns: new Map(), // peerId -> DataConnection
+    phase: 'idle',         // idle | lobby | qualif | grid | race | finished
     roster: new Map(),     // peerId -> profile
+    lastSeen: new Map(),   // peerId -> Date.now() (côté hôte)
+    hostLastSeen: 0,       // côté invité
     remoteCars: new Map(), // peerId -> { visual, nameplate, pose, target, lastRxAt, ghosted }
     config: { circuit: 'magnycours', weather: 0, laps: 3, format: 'qualif', collisions: 'ghost' },
     gridEntries: [],
     qualifGraceTimer: null,
     qualifGraceEndsAt: 0,
     gridLaunchTimer: null,
+    heartbeatTimer: null,
+    joinRetryTimer: null,
     lastSendAt: 0,
     lastHudAt: 0,
-    pingInterval: null,
     racePrizeAwarded: false
   };
 
@@ -174,7 +188,8 @@
 
   function updateReturnBanner() {
     let pill = document.getElementById('onlineReturnRoomPill');
-    const show = stateNet.connected && stateNet.phase === 'lobby' && !global.GTGameAPI.isPlaying && document.getElementById('onlineLobbyOverlay').style.display !== 'flex';
+    const overlay = document.getElementById('onlineLobbyOverlay');
+    const show = stateNet.connected && stateNet.phase === 'lobby' && !global.GTGameAPI.isPlaying && (!overlay || overlay.style.display !== 'flex');
     if (show) {
       if (!pill) {
         pill = document.createElement('button');
@@ -219,7 +234,6 @@
     rolePill.textContent = stateNet.isHost ? '👑 HÔTE' : '🏁 INVITÉ';
     rolePill.className = 'online-role-pill ' + (stateNet.isHost ? 'host' : 'guest');
 
-    // Synchroniser les sélecteurs de paramètres
     const fields = [
       ['onlineCircuitSel', stateNet.config.circuit],
       ['onlineWeatherSel', String(stateNet.config.weather)],
@@ -234,20 +248,19 @@
       el.disabled = !stateNet.isHost;
     });
 
-    // Liste des pilotes
     const list = document.getElementById('onlinePlayerList');
     const players = Array.from(stateNet.roster.values());
     document.getElementById('onlinePlayerCount').textContent = String(players.length);
     list.innerHTML = players.map((p, idx) => {
       const hex = '#' + (((p.paint && p.paint.hex) || 0xe54c38) & 0xffffff).toString(16).padStart(6, '0');
       const isMe = p.peerId === stateNet.myPeerId;
-      const isHostRow = p.peerId === (PEER_PREFIX + stateNet.roomCode);
+      const isHostRow = p.peerId === stateNet.hostPeerId;
       const badge = isHostRow
         ? '<span class="op-ready host-tag">HÔTE</span>'
         : p.ready
         ? '<span class="op-ready ok">✓ PRÊT</span>'
         : '<span class="op-ready wait">EN ATTENTE</span>';
-      const pingTxt = isMe ? 'LOCAL' : (p.ping > 0 ? `${p.ping} ms` : 'P2P');
+      const pingTxt = isMe ? 'LOCAL' : (p.ping > 0 ? `${p.ping} ms` : '443');
       return `
         <div class="online-player-row ${isMe ? 'me' : ''}">
           <span class="op-idx" style="color:${PLAYER_COLORS[idx % PLAYER_COLORS.length]}">P${idx + 1}</span>
@@ -279,6 +292,229 @@
     }
     updateReturnBanner();
   }
+
+  /* ==================== COUCHE TRANSPORT WEBSOCKET HTTPS 443 + FALLBACK MQTT ==================== */
+
+  function openIttyChannel(roomCode, myPeerId, token, onEnvelope) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let closedManually = false;
+      let ws = null;
+      let reconnectTimer = null;
+      const url = `wss://itty.ws/c/prgtv3-${encodeURIComponent(roomCode)}?as=${encodeURIComponent(myPeerId)}`;
+
+      const connectTimer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          closedManually = true;
+          try { if (ws) ws.close(); } catch (_) {}
+          reject(new Error('Délai dépassé sur le relais HTTPS 443.'));
+        }
+      }, 4500);
+
+      const attach = () => {
+        if (closedManually || stateNet.sessionToken !== token) return;
+        try {
+          ws = new WebSocket(url);
+        } catch (err) {
+          if (!settled) { settled = true; clearTimeout(connectTimer); reject(err); }
+          return;
+        }
+
+        ws.onopen = () => {
+          if (closedManually || stateNet.sessionToken !== token) {
+            try { ws.close(); } catch (_) {}
+            return;
+          }
+          if (!settled) {
+            settled = true;
+            clearTimeout(connectTimer);
+            resolve(adapter);
+          }
+        };
+
+        ws.onmessage = evt => {
+          if (closedManually || stateNet.sessionToken !== token) return;
+          let env;
+          try { env = JSON.parse(evt.data); } catch (_) { return; }
+          for (let d = 0; d < 3 && env && env._prgt !== 1; d++) {
+            if (typeof env === 'string') {
+              try { env = JSON.parse(env); } catch (_) { return; }
+            } else if (env.message !== undefined) {
+              env = env.message;
+            } else if (env.data !== undefined) {
+              env = env.data;
+            } else {
+              break;
+            }
+          }
+          if (typeof env === 'string') {
+            try { env = JSON.parse(env); } catch (_) { return; }
+          }
+          if (!env || env._prgt !== 1) return;
+          onEnvelope(env);
+        };
+
+        ws.onerror = () => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(connectTimer);
+            closedManually = true;
+            try { ws.close(); } catch (_) {}
+            reject(new Error('Relais HTTPS 443 indisponible.'));
+          }
+        };
+
+        ws.onclose = () => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(connectTimer);
+            reject(new Error('Connexion fermée sur le relais HTTPS 443.'));
+            return;
+          }
+          if (!closedManually && stateNet.sessionToken === token && stateNet.connected) {
+            reconnectTimer = setTimeout(attach, 900);
+          }
+        };
+      };
+
+      const adapter = {
+        send(envelope) {
+          if (!ws || ws.readyState !== 1) return false;
+          try {
+            ws.send(JSON.stringify({ message: envelope }));
+            return true;
+          } catch (_) { return false; }
+        },
+        isOpen() { return !!(ws && ws.readyState === 1); },
+        close() {
+          closedManually = true;
+          clearTimeout(connectTimer);
+          if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+          try { if (ws) ws.close(); } catch (_) {}
+          ws = null;
+        }
+      };
+
+      attach();
+    });
+  }
+
+  async function openMqttChannel(transport, roomCode, myPeerId, token, onEnvelope) {
+    const mqttLib = await loadMqttJS();
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let closedManually = false;
+      const topic = `prgtv3/room/${roomCode}`;
+      const client = mqttLib.connect(transport.url, {
+        clientId: `prgt_${myPeerId}_${Math.random().toString(36).slice(2, 6)}`,
+        clean: true,
+        connectTimeout: 5500,
+        reconnectPeriod: 1500
+      });
+
+      const connectTimer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          closedManually = true;
+          try { client.end(true); } catch (_) {}
+          reject(new Error(`Délai dépassé sur ${transport.label}.`));
+        }
+      }, 6000);
+
+      client.on('connect', () => {
+        if (closedManually || stateNet.sessionToken !== token) {
+          try { client.end(true); } catch (_) {}
+          return;
+        }
+        client.subscribe(topic, { qos: 0 }, err => {
+          if (err) {
+            if (!settled) { settled = true; clearTimeout(connectTimer); reject(err); }
+            return;
+          }
+          if (!settled) {
+            settled = true;
+            clearTimeout(connectTimer);
+            resolve(adapter);
+          }
+        });
+      });
+
+      client.on('message', (_t, payload) => {
+        if (closedManually || stateNet.sessionToken !== token) return;
+        let env;
+        try { env = JSON.parse(payload.toString()); } catch (_) { return; }
+        if (!env || env._prgt !== 1) return;
+        onEnvelope(env);
+      });
+
+      client.on('error', () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(connectTimer);
+          closedManually = true;
+          try { client.end(true); } catch (_) {}
+          reject(new Error(`${transport.label} indisponible.`));
+        }
+      });
+
+      const adapter = {
+        send(envelope) {
+          if (!client || !client.connected) return false;
+          try {
+            client.publish(topic, JSON.stringify(envelope), { qos: 0 });
+            return true;
+          } catch (_) { return false; }
+        },
+        isOpen() { return !!(client && client.connected); },
+        close() {
+          closedManually = true;
+          clearTimeout(connectTimer);
+          try { client.end(true); } catch (_) {}
+        }
+      };
+    });
+  }
+
+  function openRoomChannel(transport, roomCode, myPeerId, token) {
+    const onEnvelope = env => {
+      if (stateNet.sessionToken !== token) return;
+      if (env.from === stateNet.myPeerId) return;
+      if (env.to && env.to !== '*' && env.to !== stateNet.myPeerId) return;
+      dispatchIncoming(env.from, env.msg);
+    };
+    if (transport.kind === 'itty') {
+      return openIttyChannel(roomCode, myPeerId, token, onEnvelope);
+    }
+    return openMqttChannel(transport, roomCode, myPeerId, token, onEnvelope);
+  }
+
+  function sendPacket(to, msg) {
+    if (!stateNet.channel || !stateNet.channel.isOpen()) return false;
+    return stateNet.channel.send({ _prgt: 1, from: stateNet.myPeerId, to: to || '*', msg });
+  }
+
+  function sendToHost(msg) {
+    if (stateNet.isHost) {
+      handleHostMessage(stateNet.myPeerId, msg);
+    } else {
+      sendPacket(stateNet.hostPeerId, msg);
+    }
+  }
+
+  function broadcastFromHost(msg, targetPeerId) {
+    if (!stateNet.isHost) return;
+    sendPacket(targetPeerId || '*', msg);
+  }
+
+  function broadcastLobbySnapshot() {
+    if (!stateNet.isHost) return;
+    const players = Array.from(stateNet.roster.values());
+    broadcastFromHost({ type: 'LOBBY_STATE', config: stateNet.config, players, phase: stateNet.phase });
+    renderLobbyUI();
+  }
+
+  /* ==================== VOITURES 3D DISTANTES ==================== */
 
   function clearRemoteCars() {
     const api = global.GTGameAPI;
@@ -356,31 +592,31 @@
     });
   }
 
-  function sendToHost(msg) {
-    if (stateNet.isHost) {
-      handleHostMessage(stateNet.myPeerId, msg);
-    } else if (stateNet.hostConn && stateNet.hostConn.open) {
-      try { stateNet.hostConn.send(msg); } catch (_) {}
+  function removeRemotePeer(peerId) {
+    const left = stateNet.roster.get(peerId);
+    stateNet.roster.delete(peerId);
+    stateNet.lastSeen.delete(peerId);
+    const rc = stateNet.remoteCars.get(peerId);
+    if (rc) {
+      if (rc.visual && rc.visual.root) {
+        global.GTGameAPI.scene.remove(rc.visual.root);
+        global.GTGameAPI.disposeVehicle(rc.visual.root);
+      }
+      if (rc.nameplate && rc.nameplate.material) {
+        if (rc.nameplate.material.map) rc.nameplate.material.map.dispose();
+        rc.nameplate.material.dispose();
+      }
+      stateNet.remoteCars.delete(peerId);
+    }
+    if (left && stateNet.isHost) {
+      appendChat('', `${left.name} a quitté le salon.`, true);
+      broadcastFromHost({ type: 'CHAT', system: true, text: `${left.name} a quitté le salon.` });
+      broadcastLobbySnapshot();
+      if (stateNet.phase === 'qualif') hostCheckAllQualifDone();
     }
   }
 
-  function broadcastFromHost(msg, excludePeerId) {
-    if (!stateNet.isHost) return;
-    stateNet.guestConns.forEach((conn, pid) => {
-      if (pid === excludePeerId) return;
-      if (conn && conn.open) {
-        try { conn.send(msg); } catch (_) {}
-      }
-    });
-  }
-
-  function broadcastLobbySnapshot() {
-    if (!stateNet.isHost) return;
-    const players = Array.from(stateNet.roster.values());
-    const payload = { type: 'LOBBY_STATE', config: stateNet.config, players, phase: stateNet.phase };
-    broadcastFromHost(payload);
-    renderLobbyUI();
-  }
+  /* ==================== PHASES QUALIF, GRILLE & COURSE ==================== */
 
   function renderOnlineQualifWaitOverlay() {
     const api = global.GTGameAPI;
@@ -458,8 +694,7 @@
     });
     stateNet.phase = 'grid';
     stateNet.gridEntries = grid;
-    const msg = { type: 'PHASE_GRID', config: stateNet.config, grid };
-    broadcastFromHost(msg);
+    broadcastFromHost({ type: 'PHASE_GRID', config: stateNet.config, grid });
     enterGridAndStartRace(grid, stateNet.config);
   }
 
@@ -595,44 +830,61 @@
     renderLobbyUI();
   }
 
-  function applyRemoteStateMap(statesObj) {
-    const now = performance.now();
-    Object.keys(statesObj).forEach(pid => {
-      if (pid === stateNet.myPeerId) return;
-      const s = statesObj[pid];
-      const rc = stateNet.remoteCars.get(pid);
-      if (rc && s) {
-        rc.target = s;
-        rc.lastRxAt = now;
-        if (s.fn && Number.isFinite(s.ft)) {
-          const rp = stateNet.roster.get(pid);
-          if (rp && rp.finishTime === null) {
-            rp.finishTime = s.ft;
-            if (global.GTGameAPI.isFinished && stateNet.phase === 'race') renderOnlineFinishOverlay();
-          }
-        }
+  function applySingleRemoteState(peerId, s) {
+    if (!s || peerId === stateNet.myPeerId) return;
+    const rc = stateNet.remoteCars.get(peerId);
+    if (rc) {
+      rc.target = s;
+      rc.lastRxAt = performance.now();
+    }
+    if (s.fn && Number.isFinite(s.ft)) {
+      const rp = stateNet.roster.get(peerId);
+      if (rp && rp.finishTime === null) {
+        rp.finishTime = s.ft;
+        if (global.GTGameAPI.isFinished && stateNet.phase === 'race') renderOnlineFinishOverlay();
       }
-    });
+    }
+  }
+
+  /* ==================== ROUTAGE DES MESSAGES ==================== */
+
+  function dispatchIncoming(fromPeerId, msg) {
+    if (!msg || !msg.type) return;
+    if (msg.type === 'STATE') {
+      if (stateNet.isHost) stateNet.lastSeen.set(fromPeerId, Date.now());
+      else if (fromPeerId === stateNet.hostPeerId) stateNet.hostLastSeen = Date.now();
+      applySingleRemoteState(fromPeerId, msg.s);
+      return;
+    }
+    if (stateNet.isHost) handleHostMessage(fromPeerId, msg);
+    else handleGuestMessage(fromPeerId, msg);
   }
 
   function handleHostMessage(fromPeerId, msg) {
     if (!msg || !msg.type) return;
+    if (fromPeerId !== stateNet.myPeerId) stateNet.lastSeen.set(fromPeerId, Date.now());
+
     if (msg.type === 'HELLO') {
       if (stateNet.phase !== 'lobby' && !stateNet.roster.has(fromPeerId)) {
-        const c = stateNet.guestConns.get(fromPeerId);
-        if (c && c.open) c.send({ type: 'REJECT', reason: 'Une session est déjà en cours dans ce salon.' });
+        broadcastFromHost({ type: 'REJECT', reason: 'Une session est déjà en cours dans ce salon.' }, fromPeerId);
         return;
       }
       if (stateNet.roster.size >= MAX_PLAYERS && !stateNet.roster.has(fromPeerId)) {
-        const c = stateNet.guestConns.get(fromPeerId);
-        if (c && c.open) c.send({ type: 'REJECT', reason: 'Le salon est complet (6/6).' });
+        broadcastFromHost({ type: 'REJECT', reason: 'Le salon est complet (6/6).' }, fromPeerId);
         return;
       }
+      const alreadyIn = stateNet.roster.has(fromPeerId);
       const prof = Object.assign({}, msg.profile, { peerId: fromPeerId, ready: false, ping: 0 });
       stateNet.roster.set(fromPeerId, prof);
-      appendChat('', `${prof.name} a rejoint le salon.`, true);
-      broadcastFromHost({ type: 'CHAT', system: true, text: `${prof.name} a rejoint le salon.` });
+      const players = Array.from(stateNet.roster.values());
+      broadcastFromHost({ type: 'WELCOME', config: stateNet.config, players, phase: stateNet.phase }, fromPeerId);
+      if (!alreadyIn) {
+        appendChat('', `${prof.name} a rejoint le salon.`, true);
+        broadcastFromHost({ type: 'CHAT', system: true, text: `${prof.name} a rejoint le salon.` });
+      }
       broadcastLobbySnapshot();
+    } else if (msg.type === 'BYE') {
+      removeRemotePeer(fromPeerId);
     } else if (msg.type === 'UPDATE_PROFILE') {
       const cur = stateNet.roster.get(fromPeerId);
       if (cur) {
@@ -651,10 +903,9 @@
       const txt = String(msg.text || '').trim().slice(0, 90);
       if (!txt) return;
       appendChat(author, txt, false);
-      broadcastFromHost({ type: 'CHAT', author, text: txt, system: false }, fromPeerId);
+      broadcastFromHost({ type: 'CHAT', author, text: txt, system: false, origFrom: fromPeerId });
     } else if (msg.type === 'PING') {
-      const c = stateNet.guestConns.get(fromPeerId);
-      if (c && c.open) c.send({ type: 'PONG', ts: msg.ts });
+      broadcastFromHost({ type: 'PONG', ts: msg.ts }, fromPeerId);
     } else if (msg.type === 'PING_REPORT') {
       const cur = stateNet.roster.get(fromPeerId);
       if (cur) { cur.ping = Math.round(msg.ping || 0); renderLobbyUI(); }
@@ -673,20 +924,49 @@
         broadcastFromHost({ type: 'PEER_FINISHED', peerId: fromPeerId, time: cur.finishTime });
         if (global.GTGameAPI.isFinished && stateNet.phase === 'race') renderOnlineFinishOverlay();
       }
-    } else if (msg.type === 'STATE') {
-      const rc = stateNet.remoteCars.get(fromPeerId);
-      if (rc && msg.s) {
-        rc.target = msg.s;
-        rc.lastRxAt = performance.now();
-      }
     }
   }
 
-  function handleGuestMessage(msg) {
+  function handleGuestMessage(fromPeerId, msg) {
     if (!msg || !msg.type) return;
+    if (fromPeerId === stateNet.hostPeerId) stateNet.hostLastSeen = Date.now();
+
     if (msg.type === 'REJECT') {
-      setStatus(msg.reason || 'Connexion refusée.', 'error');
-      leaveRoom();
+      const reason = msg.reason || 'Connexion refusée par le salon.';
+      disconnectSilent();
+      setStatus(reason, 'error');
+      renderLobbyUI();
+      return;
+    }
+    if (msg.type === 'WELCOME') {
+      if (stateNet.joinRetryTimer) { clearInterval(stateNet.joinRetryTimer); stateNet.joinRetryTimer = null; }
+      const wasConnected = stateNet.connected;
+      stateNet.connected = true;
+      stateNet.phase = msg.phase || 'lobby';
+      stateNet.config = Object.assign({}, stateNet.config, msg.config);
+      stateNet.roster.clear();
+      (msg.players || []).forEach(p => stateNet.roster.set(p.peerId, p));
+      if (!wasConnected) {
+        setStatus(`Connecté au salon ${stateNet.roomCode} (${stateNet.transport.label}) !`, 'ok');
+        const log = document.getElementById('onlineChatLog'); if (log) log.innerHTML = '';
+        appendChat('', `Connecté au salon ${stateNet.roomCode}.`, true);
+        startHeartbeatLoop();
+      }
+      renderLobbyUI();
+      return;
+    }
+    if (msg.type === 'HOST_CLOSED') {
+      const wasPlaying = global.GTGameAPI.isPlaying;
+      disconnectSilent();
+      setStatus("L'hôte a fermé le salon.", 'error');
+      if (wasPlaying) global.GTGameAPI.openGarage();
+      openOnlineLobbyModal();
+      return;
+    }
+    if (!stateNet.connected) return;
+
+    if (msg.type === 'HOST_HB') {
+      return;
     } else if (msg.type === 'LOBBY_STATE') {
       stateNet.config = Object.assign({}, stateNet.config, msg.config);
       stateNet.roster.clear();
@@ -694,6 +974,7 @@
       if (msg.phase === 'lobby') stateNet.phase = 'lobby';
       renderLobbyUI();
     } else if (msg.type === 'CHAT') {
+      if (msg.origFrom && msg.origFrom === stateNet.myPeerId) return;
       appendChat(msg.author || '', msg.text || '', !!msg.system);
     } else if (msg.type === 'PONG') {
       const rtt = Math.max(1, Math.round(performance.now() - (msg.ts || 0)));
@@ -709,8 +990,6 @@
       if (me && me.qualifDone) renderOnlineQualifWaitOverlay();
     } else if (msg.type === 'PHASE_GRID') {
       enterGridAndStartRace(msg.grid || [], msg.config || stateNet.config);
-    } else if (msg.type === 'WORLD_STATE') {
-      if (msg.states) applyRemoteStateMap(msg.states);
     } else if (msg.type === 'PEER_FINISHED') {
       const p = stateNet.roster.get(msg.peerId);
       if (p) p.finishTime = msg.time;
@@ -720,59 +999,49 @@
     }
   }
 
-  function startPingLoop() {
-    if (stateNet.pingInterval) clearInterval(stateNet.pingInterval);
-    stateNet.pingInterval = setInterval(() => {
-      if (!stateNet.connected || stateNet.isHost) return;
-      if (stateNet.hostConn && stateNet.hostConn.open) {
-        try { stateNet.hostConn.send({ type: 'PING', ts: performance.now() }); } catch (_) {}
+  function startHeartbeatLoop() {
+    if (stateNet.heartbeatTimer) clearInterval(stateNet.heartbeatTimer);
+    stateNet.heartbeatTimer = setInterval(() => {
+      if (!stateNet.connected) return;
+      const now = Date.now();
+      if (stateNet.isHost) {
+        broadcastFromHost({ type: 'HOST_HB' });
+        const stale = [];
+        stateNet.roster.forEach((_p, pid) => {
+          if (pid === stateNet.myPeerId) return;
+          const last = stateNet.lastSeen.get(pid) || now;
+          if (now - last > 12000) stale.push(pid);
+        });
+        stale.forEach(pid => removeRemotePeer(pid));
+      } else {
+        sendToHost({ type: 'PING', ts: performance.now() });
+        if (stateNet.hostLastSeen > 0 && now - stateNet.hostLastSeen > 14000) {
+          const wasPlaying = global.GTGameAPI.isPlaying;
+          disconnectSilent();
+          setStatus("L'hôte ne répond plus (salon fermé ou réseau coupé).", 'error');
+          if (wasPlaying) global.GTGameAPI.openGarage();
+          openOnlineLobbyModal();
+        }
       }
     }, 2500);
   }
 
-  const peerOptions = {
-    debug: 0,
-    pingInterval: 5000,
-    config: {
-      iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun.cloudflare.com:3478' },
-        { urls: 'stun:openrelay.metered.ca:80' },
-        { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-        { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
-        { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
-        { urls: 'turns:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
-      ],
-      iceCandidatePoolSize: 4
-    }
-  };
+  /* ==================== CRÉER / REJOINDRE / QUITTER ==================== */
 
-  function bindAutoReconnect(peer) {
-    peer.on('disconnected', () => {
-      if (stateNet.peer === peer && !peer.destroyed) {
-        setTimeout(() => {
-          if (stateNet.peer === peer && !peer.destroyed && peer.disconnected) {
-            try { peer.reconnect(); } catch (_) {}
-          }
-        }, 1200);
-      }
-    });
-  }
-
-  async function createRoom(retryCount) {
-    const attempt = retryCount || 0;
-    try {
-      setStatus('Connexion au service WebRTC (P2P + Relais 443)...', 'info');
-      const PeerCtor = await loadPeerJS();
-      disconnectSilent();
-      const code = makeRoomCode();
-      const peerId = PEER_PREFIX + code;
-      const peer = new PeerCtor(peerId, peerOptions);
-      stateNet.peer = peer;
+  async function createRoom() {
+    disconnectSilent();
+    const token = ++stateNet.sessionToken;
+    let lastErr = null;
+    for (let i = 0; i < TRANSPORT_ORDER.length; i++) {
+      if (stateNet.sessionToken !== token) return;
+      const tr = TRANSPORTS[TRANSPORT_ORDER[i]];
+      const code = makeRoomCode(tr.code);
+      const hostId = 'h-' + code;
+      stateNet.transport = tr;
       stateNet.isHost = true;
       stateNet.roomCode = code;
-      stateNet.myPeerId = peerId;
+      stateNet.hostPeerId = hostId;
+      stateNet.myPeerId = hostId;
       stateNet.config = {
         circuit: global.GTGameAPI.activeCircuitId || 'magnycours',
         weather: global.GTGameAPI.weatherMode || 0,
@@ -780,201 +1049,108 @@
         format: 'qualif',
         collisions: 'ghost'
       };
-      bindAutoReconnect(peer);
-
-      peer.on('open', () => {
-        if (stateNet.peer !== peer) return;
+      setStatus(`Ouverture du salon via ${tr.label}...`, 'info');
+      try {
+        const ch = await openRoomChannel(tr, code, hostId, token);
+        if (stateNet.sessionToken !== token) { ch.close(); return; }
+        stateNet.channel = ch;
         stateNet.connected = true;
         stateNet.phase = 'lobby';
-        const myProf = buildMyProfile(peerId);
+        const myProf = buildMyProfile(hostId);
         myProf.ready = true;
-        stateNet.roster.set(peerId, myProf);
-        setStatus(`Salon ${code} ouvert ! Partage le code ou le lien à tes potes.`, 'ok');
+        stateNet.roster.set(hostId, myProf);
+        setStatus(`Salon ${code} ouvert (${tr.label}) ! Partage le code à tes potes.`, 'ok');
         const log = document.getElementById('onlineChatLog'); if (log) log.innerHTML = '';
-        appendChat('', `Salon privé ${code} créé (P2P + Relais 443 actif). En attente de tes amis...`, true);
+        appendChat('', `Salon privé ${code} créé (${tr.label}). En attente de tes amis...`, true);
+        startHeartbeatLoop();
         renderLobbyUI();
-      });
-
-      peer.on('connection', conn => {
-        stateNet.guestConns.set(conn.peer, conn);
-        conn.on('open', () => {
-          stateNet.guestConns.set(conn.peer, conn);
-        });
-        conn.on('data', data => handleHostMessage(conn.peer, data));
-        conn.on('error', () => {
-          stateNet.guestConns.delete(conn.peer);
-        });
-        conn.on('close', () => {
-          const left = stateNet.roster.get(conn.peer);
-          stateNet.guestConns.delete(conn.peer);
-          stateNet.roster.delete(conn.peer);
-          const rc = stateNet.remoteCars.get(conn.peer);
-          if (rc) {
-            if (rc.visual && rc.visual.root) {
-              global.GTGameAPI.scene.remove(rc.visual.root);
-              global.GTGameAPI.disposeVehicle(rc.visual.root);
-            }
-            stateNet.remoteCars.delete(conn.peer);
-          }
-          if (left) {
-            appendChat('', `${left.name} a quitté le salon.`, true);
-            broadcastFromHost({ type: 'CHAT', system: true, text: `${left.name} a quitté le salon.` });
-          }
-          broadcastLobbySnapshot();
-          if (stateNet.phase === 'qualif') hostCheckAllQualifDone();
-        });
-      });
-
-      peer.on('error', err => {
-        if (stateNet.peer !== peer) return;
-        const t = err && err.type ? err.type : '';
-        if (t === 'unavailable-id' && !stateNet.connected && attempt < 2) {
-          createRoom(attempt + 1);
-          return;
-        }
-        if (t === 'peer-unavailable' && stateNet.connected) {
-          appendChat('', "Un invité n'a pas réussi à finaliser la connexion (délai ou pare-feu). Le salon reste ouvert : il peut réessayer.", true);
-          return;
-        }
-        if (t === 'network' || t === 'disconnected' || t === 'server-error') {
-          setStatus('Signal WebRTC momentanément coupé · reconnexion automatique...', 'info');
-          if (!peer.destroyed && peer.disconnected) { try { peer.reconnect(); } catch (_) {} }
-          return;
-        }
-        setStatus(`Erreur réseau : ${t || 'connexion impossible'}. Réessaie.`, 'error');
-      });
-    } catch (err) {
-      setStatus(err.message || 'Impossible de créer le salon.', 'error');
+        return;
+      } catch (err) {
+        lastErr = err;
+      }
     }
+    disconnectSilent();
+    setStatus(lastErr ? `Impossible d'ouvrir un salon (${lastErr.message}). Vérifie ta connexion Internet.` : 'Impossible de créer le salon.', 'error');
+    renderLobbyUI();
   }
 
   async function joinRoom(forcedCode) {
+    const codeInput = document.getElementById('onlineJoinCodeInput');
+    const raw = (forcedCode || (codeInput && codeInput.value) || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (raw.length < 4) {
+      setStatus('Entre un code de salon valide (ex. GW4829).', 'error');
+      return;
+    }
+    disconnectSilent();
+    const token = ++stateNet.sessionToken;
+    const tr = transportFromCode(raw);
+    const guestId = 'g-' + Math.random().toString(36).slice(2, 9);
+    stateNet.transport = tr;
+    stateNet.isHost = false;
+    stateNet.roomCode = raw;
+    stateNet.hostPeerId = 'h-' + raw;
+    stateNet.myPeerId = guestId;
+    stateNet.hostLastSeen = Date.now();
+    setStatus(`Connexion au salon ${raw} (${tr.label})...`, 'info');
+
     try {
-      const codeInput = document.getElementById('onlineJoinCodeInput');
-      const raw = (forcedCode || (codeInput && codeInput.value) || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (raw.length < 4) {
-        setStatus('Entre un code de salon valide (ex. GT4829).', 'error');
-        return;
-      }
-      setStatus(`Recherche du salon ${raw}...`, 'info');
-      const PeerCtor = await loadPeerJS();
-      disconnectSilent();
-      const guestId = 'prgtv3-g-' + Math.random().toString(36).slice(2, 9);
-      const peer = new PeerCtor(guestId, peerOptions);
-      stateNet.peer = peer;
-      stateNet.isHost = false;
-      stateNet.roomCode = raw;
-      stateNet.myPeerId = guestId;
-      bindAutoReconnect(peer);
-
-      let timeoutId = null;
-      let slowNoticeId = null;
-      const clearJoinTimers = () => {
-        if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
-        if (slowNoticeId) { clearTimeout(slowNoticeId); slowNoticeId = null; }
-      };
-
-      peer.on('open', () => {
-        if (stateNet.peer !== peer) return;
-        setStatus(`Négociation WebRTC avec le salon ${raw}...`, 'info');
-        const conn = peer.connect(PEER_PREFIX + raw, { reliable: true, serialization: 'json' });
-        stateNet.hostConn = conn;
-        slowNoticeId = setTimeout(() => {
-          if (stateNet.peer === peer && !stateNet.connected) {
-            setStatus(`Passage via le relais sécurisé 443 vers ${raw}...`, 'info');
-          }
-        }, 5500);
-        timeoutId = setTimeout(() => {
-          if (stateNet.peer === peer && !stateNet.connected) {
-            clearJoinTimers();
-            setStatus(`Impossible de joindre ${raw} (hôte déconnecté ou pare-feu strict). Réessaie ou passe en 4G.`, 'error');
-            disconnectSilent();
-            renderLobbyUI();
-          }
-        }, 20000);
-        conn.on('open', () => {
-          clearJoinTimers();
-          if (stateNet.peer !== peer) return;
-          stateNet.connected = true;
-          stateNet.phase = 'lobby';
-          const myProf = buildMyProfile(guestId);
-          stateNet.roster.set(guestId, myProf);
-          conn.send({ type: 'HELLO', profile: myProf });
-          setStatus(`Connecté au salon ${raw} !`, 'ok');
-          const log = document.getElementById('onlineChatLog'); if (log) log.innerHTML = '';
-          appendChat('', `Connecté au salon ${raw}.`, true);
-          startPingLoop();
-          renderLobbyUI();
-        });
-        conn.on('data', handleGuestMessage);
-        conn.on('error', () => {
-          if (stateNet.peer === peer && !stateNet.connected) {
-            clearJoinTimers();
-            setStatus(`Connexion refusée par le salon ${raw}. Réessaie.`, 'error');
-            disconnectSilent();
-            renderLobbyUI();
-          }
-        });
-        conn.on('close', () => {
-          clearJoinTimers();
-          if (stateNet.peer !== peer) return;
-          const wasConnected = stateNet.connected;
-          const wasPlaying = global.GTGameAPI.isPlaying;
-          disconnectSilent();
-          setStatus(wasConnected ? "L'hôte a fermé le salon." : `La connexion au salon ${raw} a été interrompue.`, 'error');
-          if (wasPlaying) global.GTGameAPI.openGarage();
-          openOnlineLobbyModal();
-        });
-      });
-
-      peer.on('error', err => {
-        if (stateNet.peer !== peer) return;
-        const t = err && err.type ? err.type : '';
-        if (t === 'peer-unavailable') {
-          clearJoinTimers();
+      const ch = await openRoomChannel(tr, raw, guestId, token);
+      if (stateNet.sessionToken !== token) { ch.close(); return; }
+      stateNet.channel = ch;
+      const myProf = buildMyProfile(guestId);
+      let tries = 0;
+      const sendHello = () => {
+        if (stateNet.sessionToken !== token || stateNet.connected) return;
+        tries++;
+        sendPacket(stateNet.hostPeerId, { type: 'HELLO', profile: myProf });
+        if (tries >= 6) {
+          if (stateNet.joinRetryTimer) { clearInterval(stateNet.joinRetryTimer); stateNet.joinRetryTimer = null; }
           disconnectSilent();
           setStatus(`Aucun salon actif trouvé pour le code ${raw}. Vérifie le code (l'hôte doit laisser son salon ouvert).`, 'error');
           renderLobbyUI();
-          return;
         }
-        if ((t === 'network' || t === 'disconnected') && stateNet.connected) {
-          setStatus('Reconnexion au serveur de signalisation...', 'info');
-          if (!peer.destroyed && peer.disconnected) { try { peer.reconnect(); } catch (_) {} }
-          return;
-        }
-        clearJoinTimers();
-        setStatus(`Erreur WebRTC (${t || 'réseau'}). Réessaie.`, 'error');
-      });
+      };
+      sendHello();
+      stateNet.joinRetryTimer = setInterval(sendHello, 1250);
     } catch (err) {
-      setStatus(err.message || 'Connexion impossible.', 'error');
+      if (stateNet.sessionToken !== token) return;
+      disconnectSilent();
+      setStatus(`Connexion impossible au salon ${raw} (${err && err.message ? err.message : 'réseau bloqué'}).`, 'error');
+      renderLobbyUI();
     }
   }
 
-  function disconnectSilent() {
+  function disconnectSilent(notifyPeers) {
+    if (notifyPeers && stateNet.connected && stateNet.channel && stateNet.channel.isOpen()) {
+      if (stateNet.isHost) sendPacket('*', { type: 'HOST_CLOSED' });
+      else sendPacket(stateNet.hostPeerId, { type: 'BYE' });
+    }
+    stateNet.sessionToken++;
     if (stateNet.qualifGraceTimer) { clearTimeout(stateNet.qualifGraceTimer); stateNet.qualifGraceTimer = null; }
     if (stateNet.gridLaunchTimer) { clearTimeout(stateNet.gridLaunchTimer); stateNet.gridLaunchTimer = null; }
-    if (stateNet.pingInterval) { clearInterval(stateNet.pingInterval); stateNet.pingInterval = null; }
+    if (stateNet.heartbeatTimer) { clearInterval(stateNet.heartbeatTimer); stateNet.heartbeatTimer = null; }
+    if (stateNet.joinRetryTimer) { clearInterval(stateNet.joinRetryTimer); stateNet.joinRetryTimer = null; }
     clearRemoteCars();
-    stateNet.guestConns.forEach(c => { try { c.close(); } catch (_) {} });
-    stateNet.guestConns.clear();
-    if (stateNet.hostConn) { try { stateNet.hostConn.close(); } catch (_) {} stateNet.hostConn = null; }
-    if (stateNet.peer) { try { stateNet.peer.destroy(); } catch (_) {} stateNet.peer = null; }
+    if (stateNet.channel) { try { stateNet.channel.close(); } catch (_) {} stateNet.channel = null; }
     stateNet.connected = false;
     stateNet.isHost = false;
     stateNet.roomCode = '';
+    stateNet.hostPeerId = '';
     stateNet.phase = 'idle';
+    stateNet.hostLastSeen = 0;
     stateNet.roster.clear();
+    stateNet.lastSeen.clear();
     updateReturnBanner();
   }
 
   function leaveRoom() {
-    disconnectSilent();
+    disconnectSilent(true);
     setStatus('Salon quitté.', 'info');
     renderLobbyUI();
   }
 
   function leaveToMenu() {
-    disconnectSilent();
+    disconnectSilent(true);
     document.getElementById('onlineLobbyOverlay').style.display = 'none';
     global.GTGameAPI.openGarage();
   }
@@ -1086,6 +1262,8 @@
     }
   }
 
+  /* ==================== INTERPOLATION 60 FPS, CONTACTS, ASPIRATION & MINI-CARTE ==================== */
+
   function shortestAngleDiff(a, b) {
     return Math.atan2(Math.sin(b - a), Math.cos(b - a));
   }
@@ -1166,7 +1344,6 @@
     interpolateRemoteCars(dt, now);
     const api = global.GTGameAPI;
 
-    // Contacts doux optionnels (jamais en qualification)
     if (stateNet.phase === 'race' && stateNet.config.collisions === 'soft') {
       stateNet.remoteCars.forEach(rc => {
         const dx = RP.x - rc.pose.x, dz = RP.z - rc.pose.z;
@@ -1184,8 +1361,8 @@
       });
     }
 
-    // Envoi réseau à 20 Hz
-    if (now - stateNet.lastSendAt >= SEND_INTERVAL_MS) {
+    const sendMs = (stateNet.transport && stateNet.transport.sendMs) || 55;
+    if (now - stateNet.lastSendAt >= sendMs) {
       stateNet.lastSendAt = now;
       const myState = {
         x: Math.round(RP.x * 100) / 100,
@@ -1203,14 +1380,8 @@
         fn: api.isFinished ? 1 : 0,
         ft: api.isFinished ? api.state.sessionTime : null
       };
-      if (stateNet.isHost) {
-        const bundle = {};
-        bundle[stateNet.myPeerId] = myState;
-        stateNet.remoteCars.forEach((rc, pid) => { bundle[pid] = rc.target; });
-        broadcastFromHost({ type: 'WORLD_STATE', states: bundle });
-      } else {
-        sendToHost({ type: 'STATE', s: myState });
-      }
+      // Diffusion directe 1 saut vers tous les pilotes du salon
+      sendPacket('*', { type: 'STATE', s: myState });
     }
     updateOnlineHud(now);
   }
@@ -1272,7 +1443,6 @@
     updateReturnBanner();
   }
 
-  // Raccourcis clavier du salon (Entrée dans le chat / code, Échap pour fermer)
   document.addEventListener('keydown', e => {
     const overlay = document.getElementById('onlineLobbyOverlay');
     if (!overlay || overlay.style.display !== 'flex') return;
@@ -1284,7 +1454,14 @@
     }
   });
 
-  // Lien d'invitation direct : ?room=GT4829
+  window.addEventListener('beforeunload', () => {
+    if (stateNet.connected && stateNet.channel && stateNet.channel.isOpen()) {
+      if (stateNet.isHost) sendPacket('*', { type: 'HOST_CLOSED' });
+      else sendPacket(stateNet.hostPeerId, { type: 'BYE' });
+    }
+  });
+
+  // Lien d'invitation direct : ?room=GW4829
   try {
     const params = new URLSearchParams(location.search);
     const inviteCode = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -1306,7 +1483,7 @@
     joinRoom,
     leaveRoom,
     leaveToMenu,
-    disconnectSilent,
+    disconnectSilent: () => disconnectSilent(true),
     openGarageKeepingRoom,
     syncMyCarFromGarage,
     onHostConfigChange,

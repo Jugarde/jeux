@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%23111419%27/%3E%3Cpath d=%27M7 24V8h10a5 5 0 010 10H7m10 0 8 6%27 fill=%27none%27 stroke=%27%23e54c38%27 stroke-width=%273%27/%3E%3C/svg%3E">
 <title>Magny-Cours, Paul Ricard &amp; Le Mans GT Experience — Simulateur 3D</title>
-<link rel="stylesheet" href="styles/game.css?v=3.3">
+<link rel="stylesheet" href="styles/game.css?v=3.4">
 <style id="v32OnlineInlineStyle">
 #raceCountdown{flex-direction:column;gap:14px}
 .fia-start-lights{display:flex;gap:12px;padding:10px 18px;border-radius:12px;background:rgba(9,13,20,.92);border:1px solid rgba(255,255,255,.16);box-shadow:0 12px 32px rgba(0,0,0,.55)}
@@ -457,13 +457,13 @@
   <div class="online-dialog">
     <div class="online-header">
       <div>
-        <span class="online-kicker"><i class="online-kicker-dot" aria-hidden="true"></i>MULTIJOUEUR P2P · SALON PRIVÉ</span>
+        <span class="online-kicker"><i class="online-kicker-dot" aria-hidden="true"></i>MULTIJOUEUR EN LIGNE · SALON PRIVÉ</span>
         <h2 id="onlineLobbyTitle">COURIR EN LIGNE AVEC TES AMIS</h2>
       </div>
       <button class="icon-button online-close-btn" type="button" onclick="closeOnlineLobbyModal()" aria-label="Fermer le salon en ligne"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
 
-    <div id="onlineStatusBanner" class="online-status-banner">Prêt à créer ou rejoindre un salon (2 à 6 pilotes · WebRTC P2P gratuit).</div>
+    <div id="onlineStatusBanner" class="online-status-banner">Prêt à créer ou rejoindre un salon (2 à 6 pilotes · Relais HTTPS 443 compatible école / Wi-Fi / 4G).</div>
 
     <!-- Vue d'entrée : Pseudo + Créer ou Rejoindre avec un code -->
     <div id="onlineEntryView" class="online-entry-view">
@@ -502,20 +502,20 @@
               <h3>REJOINDRE UN SALON</h3>
             </div>
           </div>
-          <p>Entre le code donné par l'hôte (ex. <b>GT4829</b>) ou ouvre son lien d'invitation pour entrer directement dans son salon.</p>
+          <p>Entre le code donné par l'hôte (ex. <b>GW4829</b>) ou ouvre son lien d'invitation pour entrer directement dans son salon.</p>
           <div class="online-chips">
             <span>Peinture perso visible</span>
             <span>Aspiration &amp; mini-carte</span>
           </div>
           <div class="online-join-row">
-            <input type="text" id="onlineJoinCodeInput" maxlength="8" placeholder="EX: GT4829" autocomplete="off">
+            <input type="text" id="onlineJoinCodeInput" maxlength="8" placeholder="EX: GW4829" autocomplete="off">
             <button class="start-btn online-join-btn" id="onlineJoinBtn" type="button" onclick="OnlineMultiplayer.joinRoom()">REJOINDRE</button>
           </div>
         </div>
       </div>
       <div class="online-note">
         <span class="online-note-ico" aria-hidden="true">i</span>
-        <span>Fonctionne directement sur GitHub Pages en Wi-Fi / 4G (aucun compte requis). Sur certains réseaux d'école très filtrés, le P2P peut être bloqué par le pare-feu.</span>
+        <span>Connexion par WebSocket sécurisé (port HTTPS 443) : fonctionne directement sur GitHub Pages en Wi-Fi, 4G et réseaux d'école sans compte.</span>
       </div>
     </div>
 
@@ -9913,8 +9913,8 @@ window.GTGameAPI = {
 
 requestAnimationFrame(animate);
 </script>
-<script src="src/interface.js?v=3.3"></script>
-<script src="src/multiplayer.js?v=3.3"></script>
+<script src="src/interface.js?v=3.4"></script>
+<script src="src/multiplayer.js?v=3.4"></script>
 
 
 
