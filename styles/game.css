@@ -546,6 +546,11 @@ body[data-telemetry=true] #physicsTelemetry{display:block}
 .online-ready-btn.is-ready{background:rgba(34,197,94,.24);border-color:#4ade80;color:#dcfce7}
 
 .online-return-pill{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:255;display:none;align-items:center;gap:8px;padding:9px 18px;border-radius:999px;background:linear-gradient(135deg,#0284c7,#0ea5e9);border:1px solid #bae6fd;color:#fff;font-size:11px;font-weight:800;letter-spacing:.1em;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.55)}
+.hud-fps-btn{display:inline-flex;align-items:center;gap:5px;height:38px;padding:0 10px;border-radius:3px;border:1px solid rgba(255,255,255,.22);background:rgba(9,13,19,.80);color:#cbd5e1;font-size:10px;font-weight:800;letter-spacing:.07em;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hud-fps-btn:hover{border-color:#38bdf8;color:#fff}
+.hud-fps-btn.turbo-on{border-color:#4ade80;background:rgba(22,163,74,.28);color:#bbf7d0}
+.online-turbo-pill{padding:7px 11px;border-radius:999px;border:1px solid rgba(56,189,248,.38);background:rgba(14,165,233,.12);color:#bae6fd;font-size:9.5px;font-weight:800;letter-spacing:.09em;cursor:pointer;white-space:nowrap}
+.online-turbo-pill.turbo-on{border-color:#4ade80;background:rgba(34,197,94,.24);color:#dcfce7}
 
 @media(max-width:760px){
   .online-dialog{padding:18px 16px}

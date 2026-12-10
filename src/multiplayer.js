@@ -640,18 +640,18 @@
     });
   }
 
-  function paintKeyOf(p) {
+  function paintKeyOf(p, ghosted, isTurbo) {
     const pa = p.paint || {};
     const tr = p.trim || {};
-    return `${p.carId || 'gt3rs'}_${pa.hex || 0}_${pa.finish || ''}_${tr.wheelHex || 0}_${tr.caliperHex || 0}_${tr.accentHex || 0}`;
+    return `${p.carId || 'gt3rs'}_${pa.hex || 0}_${pa.finish || ''}_${tr.wheelHex || 0}_${tr.caliperHex || 0}_${tr.accentHex || 0}_${ghosted ? 'g' : 's'}_${isTurbo ? 't' : 'n'}`;
   }
 
-  function spawnOrReuseRemoteCars(entries, ghosted) {
+  function spawnOrReuseRemoteCars(entries, ghosted, keepPose) {
     const api = global.GTGameAPI;
+    const isTurbo = !!(api.isTurbo60 && api.isTurbo60());
     const wantedIds = new Set();
     entries.forEach(p => { if (p.peerId !== stateNet.myPeerId) wantedIds.add(p.peerId); });
 
-    // Supprimer uniquement les pilotes absents
     stateNet.remoteCars.forEach((rc, pid) => {
       if (!wantedIds.has(pid)) {
         disposeRemoteCar(rc);
@@ -667,22 +667,24 @@
         : api.getGridSlotPose(Number.isFinite(p.gridSlot) ? p.gridSlot : idx);
       const posX = slotPose.sample.pos.x + slotPose.sample.right.x * slotPose.lane;
       const posZ = slotPose.sample.pos.z + slotPose.sample.right.z * slotPose.lane;
-      const pKey = paintKeyOf(p);
+      const pKey = paintKeyOf(p, ghosted, isTurbo);
       let rc = stateNet.remoteCars.get(p.peerId);
 
-      // Réutilise le GLB déjà cloné entre Qualif et Course (zéro freeze GPU/GC !)
       if (rc && rc.paintKey === pKey && rc.visual && rc.visual.root) {
         rc.visual.root.visible = true;
-        rc.visual.root.position.set(posX, 0.02, posZ);
-        rc.visual.root.rotation.y = slotPose.heading;
-        rc.pose = { x: posX, z: posZ, yw: slotPose.heading, u: 0, st: 0, br: 0, t: slotPose.t, lp: 1, pr: !ghosted, d: slotPose.lane, fn: false, ft: null };
-        rc.target = { x: posX, z: posZ, yw: slotPose.heading, u: 0, st: 0, br: 0, t: slotPose.t, lp: 1, pr: !ghosted, d: slotPose.lane, fn: false, ft: null };
-        rc.lastRxAt = now;
+        if (!keepPose) {
+          rc.visual.root.position.set(posX, 0.02, posZ);
+          rc.visual.root.rotation.y = slotPose.heading;
+          rc.pose = { x: posX, z: posZ, yw: slotPose.heading, u: 0, st: 0, br: 0, t: slotPose.t, lp: 1, pr: !ghosted, d: slotPose.lane, fn: false, ft: null };
+          rc.target = { x: posX, z: posZ, yw: slotPose.heading, u: 0, st: 0, br: 0, t: slotPose.t, lp: 1, pr: !ghosted, d: slotPose.lane, fn: false, ft: null };
+          rc.lastRxAt = now;
+        }
         rc.lastLightState = -1;
-        setRemoteCarGhostMode(rc, ghosted);
         return;
       }
 
+      const prevPose = (keepPose && rc) ? rc.pose : null;
+      const prevTarget = (keepPose && rc) ? rc.target : null;
       if (rc) {
         disposeRemoteCar(rc);
         stateNet.remoteCars.delete(p.peerId);
@@ -690,12 +692,15 @@
 
       const paint = p.paint || { hex: 0xe54c38, metalness: 0.45, roughness: 0.22, clearcoat: 0.9, finish: 'metallic' };
       const trim = p.trim || { wheelHex: 0x222222, caliperHex: 0xef4444, accentHex: 0xdc2626 };
-      const visual = api.createRemoteCarVisual(p.carId || 'gt3rs', paint, trim);
+      const visual = api.createRemoteCarVisual(p.carId || 'gt3rs', paint, trim, isTurbo, !!ghosted);
       const colHex = PLAYER_COLORS[idx % PLAYER_COLORS.length];
       const nameplate = makeNameplateSprite(p.name, colHex);
       visual.root.add(nameplate);
-      visual.root.position.set(posX, 0.02, posZ);
-      visual.root.rotation.y = slotPose.heading;
+      const useX = prevPose ? prevPose.x : posX;
+      const useZ = prevPose ? prevPose.z : posZ;
+      const useYw = prevPose ? prevPose.yw : slotPose.heading;
+      visual.root.position.set(useX, 0.02, useZ);
+      visual.root.rotation.y = useYw;
       api.scene.add(visual.root);
 
       rc = {
@@ -706,15 +711,24 @@
         color: colHex,
         visual,
         nameplate,
-        ghosted: false,
+        ghosted: !!ghosted,
         lastLightState: -1,
-        pose: { x: posX, z: posZ, yw: slotPose.heading, u: 0, st: 0, br: 0, t: slotPose.t, lp: 1, pr: !ghosted, d: slotPose.lane, fn: false, ft: null },
-        target: { x: posX, z: posZ, yw: slotPose.heading, u: 0, st: 0, br: 0, t: slotPose.t, lp: 1, pr: !ghosted, d: slotPose.lane, fn: false, ft: null },
+        pose: prevPose || { x: posX, z: posZ, yw: slotPose.heading, u: 0, st: 0, br: 0, t: slotPose.t, lp: 1, pr: !ghosted, d: slotPose.lane, fn: false, ft: null },
+        target: prevTarget || { x: posX, z: posZ, yw: slotPose.heading, u: 0, st: 0, br: 0, t: slotPose.t, lp: 1, pr: !ghosted, d: slotPose.lane, fn: false, ft: null },
         lastRxAt: now
       };
-      if (ghosted) setRemoteCarGhostMode(rc, true);
+      if (ghosted && !visual.isLite) setRemoteCarGhostMode(rc, true);
       stateNet.remoteCars.set(p.peerId, rc);
     });
+  }
+
+  function rebuildRemoteCarsForQuality() {
+    if (!stateNet.connected || stateNet.remoteCars.size === 0) return;
+    const ghosted = stateNet.phase === 'qualif' || stateNet.config.collisions === 'ghost';
+    const entries = stateNet.gridEntries && stateNet.gridEntries.length
+      ? stateNet.gridEntries
+      : Array.from(stateNet.roster.values());
+    spawnOrReuseRemoteCars(entries, ghosted, true);
   }
 
   function removeRemotePeer(peerId) {
@@ -1735,6 +1749,7 @@
     sendChat,
     tick,
     tickRemoteOnly,
+    rebuildRemoteCarsForQuality,
     getDraftBoost,
     drawMinimapDots
   };

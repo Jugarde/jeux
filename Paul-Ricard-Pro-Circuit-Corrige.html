@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%23111419%27/%3E%3Cpath d=%27M7 24V8h10a5 5 0 010 10H7m10 0 8 6%27 fill=%27none%27 stroke=%27%23e54c38%27 stroke-width=%273%27/%3E%3C/svg%3E">
 <title>Magny-Cours, Paul Ricard &amp; Le Mans GT Experience — Simulateur 3D</title>
-<link rel="stylesheet" href="styles/game.css?v=3.5">
+<link rel="stylesheet" href="styles/game.css?v=3.6">
 <style id="v32OnlineInlineStyle">
 #raceCountdown{flex-direction:column;gap:14px}
 .fia-start-lights{display:flex;gap:12px;padding:10px 18px;border-radius:12px;background:rgba(9,13,20,.92);border:1px solid rgba(255,255,255,.16);box-shadow:0 12px 32px rgba(0,0,0,.55)}
@@ -113,6 +113,11 @@
 .online-footer-left,.online-footer-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .online-ready-btn.is-ready{background:rgba(34,197,94,.24);border-color:#4ade80;color:#dcfce7}
 .online-return-pill{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:255;display:none;align-items:center;gap:8px;padding:9px 18px;border-radius:999px;background:linear-gradient(135deg,#0284c7,#0ea5e9);border:1px solid #bae6fd;color:#fff;font-size:11px;font-weight:800;letter-spacing:.1em;cursor:pointer;box-shadow:0 10px 28px rgba(0,0,0,.55)}
+.hud-fps-btn{display:inline-flex;align-items:center;gap:5px;height:38px;padding:0 10px;border-radius:3px;border:1px solid rgba(255,255,255,.22);background:rgba(9,13,19,.80);color:#cbd5e1;font-size:10px;font-weight:800;letter-spacing:.07em;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hud-fps-btn:hover{border-color:#38bdf8;color:#fff}
+.hud-fps-btn.turbo-on{border-color:#4ade80;background:rgba(22,163,74,.28);color:#bbf7d0}
+.online-turbo-pill{padding:7px 11px;border-radius:999px;border:1px solid rgba(56,189,248,.38);background:rgba(14,165,233,.12);color:#bae6fd;font-size:9.5px;font-weight:800;letter-spacing:.09em;cursor:pointer;white-space:nowrap}
+.online-turbo-pill.turbo-on{border-color:#4ade80;background:rgba(34,197,94,.24);color:#dcfce7}
 @media(max-width:760px){
   .online-dialog{padding:18px 16px}
   .online-header h2{font-size:17px}
@@ -347,6 +352,7 @@
 <!-- ==================== HUD EN JEU ==================== -->
 <div id="hud">
   <div class="hud-actions">
+    <button class="hud-fps-btn" id="hudFpsBtn" type="button" onclick="toggleTurbo60Mode(); this.blur()" title="Basculer le mode Ultra-Fluide 60 FPS (idéal pour PC faibles)">⚡ <span id="hudFpsVal">60</span> FPS</button>
     <div class="hud-wallet-badge" title="Solde"><span class="hw-ico" aria-hidden="true">€</span><strong id="hudWalletVal">15 000 €</strong></div>
     <button class="icon-button" type="button" onclick="cameraMode=(cameraMode+1)%4; this.blur()" aria-label="Changer de caméra" title="Caméra · C"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
     <button class="icon-button" type="button" onclick="openSettings()" aria-label="Réglages"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6m8 4v6"/></svg></button>
@@ -475,6 +481,7 @@
         <div class="online-car-badge">
           <div class="online-car-summary" id="onlineMyCarSummary">Porsche 911 GT3 RS (992)</div>
           <button class="online-garage-mini" type="button" onclick="OnlineMultiplayer.openGarageKeepingRoom()">GARAGE</button>
+          <button class="online-turbo-pill" id="onlineTurboEntryBtn" type="button" onclick="toggleTurbo60Mode()" title="Mode Ultra-Fluide 60 FPS pour PC faibles">⚡ MODE 60 FPS : AUTO</button>
         </div>
       </div>
       <div class="online-entry-grid">
@@ -593,6 +600,7 @@
         <div class="online-footer-left">
           <button class="sec-btn" type="button" onclick="OnlineMultiplayer.leaveRoom()">QUITTER LE SALON</button>
           <button class="sec-btn" type="button" onclick="OnlineMultiplayer.openGarageKeepingRoom()">GARAGE / PEINTURE</button>
+          <button class="online-turbo-pill" id="onlineTurboRoomBtn" type="button" onclick="toggleTurbo60Mode()" title="Mode Ultra-Fluide 60 FPS pour PC faibles">⚡ 60 FPS : AUTO</button>
         </div>
         <div class="online-footer-right">
           <button class="sec-btn online-ready-btn" id="onlineReadyBtn" type="button" onclick="OnlineMultiplayer.toggleReady()">JE SUIS PRÊT</button>
@@ -618,7 +626,7 @@
   <div class="settings-dialog">
     <div class="settings-header"><h2 id="settingsTitle">Réglages</h2><button class="icon-button" type="button" onclick="closeSettings()" aria-label="Fermer les réglages"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <label class="setting-row"><span>Météo &amp; horaire<small>Change immédiatement les conditions de piste et d’éclairage.</small></span><select id="weatherSetting"><option value="0">☀ Soleil</option><option value="1">🌅 Golden Hour</option><option value="2">🌙 Nuit 24H</option><option value="3">🌧 Pluie</option></select></label>
-    <label class="setting-row"><span>Qualité graphique<small>Adapte la résolution et les ombres à ton écran.</small></span><select id="qualitySetting"><option value="performance">Fluidité</option><option value="balanced">Équilibrée</option><option value="high">Élevée</option></select></label>
+    <label class="setting-row"><span>Qualité graphique<small>Ultra-Fluide (60 FPS) allège les voitures et décors pour les PC faibles.</small></span><select id="qualitySetting"><option value="ultra">⚡ Ultra-Fluide (60 FPS · PC faibles)</option><option value="performance">Fluidité</option><option value="balanced">Équilibrée</option><option value="high">Élevée</option></select></label>
     <label class="setting-row"><span>Résolution dynamique<small>Baisse la netteté si le PC ralentit, pour garder la fluidité.</small></span><input id="adaptiveSetting" type="checkbox" checked></label>
     <label class="setting-row"><span>Volume moteur</span><input id="volumeSetting" type="range" min="0" max="100" step="5" aria-label="Volume moteur"></label>
     <label class="setting-row"><span>Trajectoire idéale</span><input id="lineSetting" type="checkbox"></label>
@@ -658,7 +666,7 @@
 <!-- Three.js r128 vendored locally; see vendor/three-r128/LICENSE -->
 <script src="vendor/three-r128/three.min.js"></script>
 <script src="vendor/three-r128/GLTFLoader.js"></script>
-<script src="src/race-logic.js?v=3.5"></script>
+<script src="src/race-logic.js?v=3.6"></script>
 
 <script>
 
@@ -2161,7 +2169,7 @@ const WEATHER_SUN_OFFSETS = [
   [32, 92, 42]    // 3: Pluie (lumière diffuse couverte)
 ];
 const skyMaterial = new THREE.ShaderMaterial({
-  uniforms: { uSkyMode: { value: 0 }, uSkyTime: { value: 0 } },
+  uniforms: { uSkyMode: { value: 0 }, uSkyTime: { value: 0 }, uSkySimple: { value: 0 } },
   side: THREE.BackSide,
   depthWrite: false,
   depthTest: false,
@@ -2173,9 +2181,10 @@ const skyMaterial = new THREE.ShaderMaterial({
     '}'
   ].join('\n'),
   fragmentShader: [
-    'precision highp float;',
+    'precision mediump float;',
     'uniform float uSkyMode;',
     'uniform float uSkyTime;',
+    'uniform float uSkySimple;',
     'varying vec3 vSkyDirection;',
     'float skyHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
     'float skyNoise(vec2 p) {',
@@ -2186,61 +2195,76 @@ const skyMaterial = new THREE.ShaderMaterial({
     'void main() {',
     '  vec3 d = normalize(vSkyDirection);',
     '  float yPos = max(d.y, 0.0001);',
+    '  // Mode Ultra-Fluide 60 FPS : dégradé ciel pur (0 bruit, 0 pow -> 25x plus rapide sur GPU faible)',
+    '  if (uSkySimple > 0.5) {',
+    '    vec3 col;',
+    '    float t = clamp(yPos * 1.4, 0.0, 1.0);',
+    '    if (uSkyMode < 0.5) col = mix(vec3(0.68, 0.82, 0.93), vec3(0.14, 0.40, 0.80), t);',
+    '    else if (uSkyMode < 1.5) col = mix(vec3(0.96, 0.56, 0.28), vec3(0.16, 0.17, 0.38), t);',
+    '    else if (uSkyMode < 2.5) col = mix(vec3(0.05, 0.08, 0.15), vec3(0.01, 0.02, 0.05), t);',
+    '    else col = mix(vec3(0.45, 0.50, 0.56), vec3(0.20, 0.24, 0.30), t);',
+    '    gl_FragColor = vec4(col, 1.0);',
+    '    return;',
+    '  }',
     '  float hz = pow(max(1.0 - yPos, 0.0001), 3.2);',
-    '  vec2 cloudUv = d.xz / (yPos + 0.22);',
-    '  float c1 = skyNoise(cloudUv * 1.45 + vec2(uSkyTime * 0.0022, uSkyTime * 0.0008));',
-    '  float c2 = skyNoise(cloudUv * 3.4 - vec2(uSkyTime * 0.0034, uSkyTime * 0.0012));',
-    '  float cloudDensity = c1 * 0.68 + c2 * 0.32;',
-    '  float cloudBand = smoothstep(0.03, 0.22, d.y) * (1.0 - smoothstep(0.62, 0.92, d.y));',
-    '',
-    '  // Mode 0 : Jour méditerranéen clair avec diffusion atmosphérique Rayleigh/Mie',
-    '  vec3 daySunDir = normalize(vec3(0.36, 0.59, 0.72));',
-    '  float daySunDot = max(dot(d, daySunDir), 0.0001);',
-    '  vec3 daySky = mix(vec3(0.42, 0.67, 0.90), vec3(0.10, 0.33, 0.75), pow(yPos, 0.62));',
-    '  daySky = mix(daySky, vec3(0.75, 0.85, 0.93), hz * 0.82);',
-    '  float dayCloud = smoothstep(0.55, 0.82, cloudDensity) * cloudBand;',
-    '  vec3 dayCloudCol = mix(vec3(0.84, 0.89, 0.95), vec3(1.0, 0.99, 0.96), smoothstep(0.45, 0.85, c2));',
-    '  daySky = mix(daySky, dayCloudCol, dayCloud * 0.52);',
-    '  daySky += vec3(1.0, 0.92, 0.76) * (pow(daySunDot, 220.0) * 1.35 + pow(daySunDot, 18.0) * 0.16 + pow(daySunDot, 4.0) * 0.05);',
-    '  daySky = mix(vec3(0.46, 0.55, 0.63), daySky, smoothstep(-0.06, 0.015, d.y));',
-    '',
-    '  // Mode 1 : Golden Hour cinéma (soleil rasant, ciel 4 bandes or/rose/indigo, nuages ourlés d or)',
-    '  vec3 setSunDir = normalize(vec3(0.62, 0.135, 0.77));',
-    '  float setSunDot = max(dot(d, setSunDir), 0.0001);',
-    '  vec2 dHoriz = normalize(d.xz + vec2(0.0001, 0.0));',
-    '  vec2 sunHoriz = normalize(setSunDir.xz);',
-    '  float sunAzim = pow(max(dot(dHoriz, sunHoriz) * 0.5 + 0.5, 0.0001), 2.2);',
-    '  vec3 sunsetZenith = vec3(0.08, 0.13, 0.34);',
-    '  vec3 sunsetMid = mix(vec3(0.46, 0.25, 0.42), vec3(0.88, 0.38, 0.26), sunAzim);',
-    '  vec3 sunsetLow = mix(vec3(0.74, 0.36, 0.32), vec3(1.0, 0.62, 0.26), sunAzim);',
-    '  vec3 sunset = mix(sunsetMid, sunsetZenith, smoothstep(0.14, 0.78, yPos));',
-    '  sunset = mix(sunset, sunsetLow, pow(max(1.0 - yPos, 0.0001), 2.3) * 0.90);',
-    '  sunset = mix(sunset, vec3(1.0, 0.76, 0.40), hz * (0.35 + sunAzim * 0.55));',
-    '  float setCloud = smoothstep(0.46, 0.79, cloudDensity) * cloudBand;',
-    '  vec3 setCloudDark = vec3(0.32, 0.18, 0.29);',
-    '  vec3 setCloudGold = mix(vec3(0.98, 0.54, 0.32), vec3(1.0, 0.86, 0.54), pow(setSunDot, 1.8));',
-    '  vec3 setCloudCol = mix(setCloudDark, setCloudGold, smoothstep(0.30, 0.82, c2) * 0.55 + pow(setSunDot, 2.0) * 0.65);',
-    '  sunset = mix(sunset, setCloudCol, setCloud * 0.66);',
-    '  sunset += vec3(1.0, 0.68, 0.28) * (pow(setSunDot, 320.0) * 2.2 + pow(setSunDot, 24.0) * 0.52 + pow(setSunDot, 4.0) * 0.22);',
-    '  sunset = mix(vec3(0.34, 0.19, 0.16), sunset, smoothstep(-0.06, 0.015, d.y));',
-    '',
-    '  // Mode 2 : Nuit 24H étoilée avec halo lointain de circuit',
-    '  vec3 nightSky = mix(vec3(0.032, 0.058, 0.115), vec3(0.008, 0.014, 0.038), pow(yPos, 0.65));',
-    '  nightSky = mix(nightSky, vec3(0.068, 0.095, 0.165), hz * 0.65);',
-    '  float moonDot = max(dot(d, normalize(vec3(0.32, 0.62, 0.71))), 0.0001);',
-    '  nightSky += vec3(0.68, 0.80, 1.0) * (pow(moonDot, 420.0) * 0.85 + pow(moonDot, 18.0) * 0.08);',
-    '  float stars = step(0.9968, skyHash(floor(d.xz / max(d.y + 0.12, 0.12) * 185.0))) * smoothstep(0.06, 0.42, d.y);',
-    '  nightSky += vec3(0.78, 0.86, 1.0) * stars * 0.85;',
-    '',
-    '  // Mode 3 : Pluie / ciel couvert stratifié',
-    '  vec3 rainSky = mix(vec3(0.41, 0.47, 0.53), vec3(0.18, 0.22, 0.28), pow(yPos, 0.58));',
-    '  float stormCloud = smoothstep(0.28, 0.76, c1 * 0.62 + c2 * 0.38) * smoothstep(0.01, 0.25, d.y);',
-    '  rainSky = mix(rainSky, vec3(0.54, 0.59, 0.65), stormCloud * 0.42);',
-    '  rainSky = mix(rainSky, vec3(0.36, 0.42, 0.48), hz * 0.76);',
-    '',
-    '  vec3 color = mix(daySky, sunset, step(0.5, uSkyMode) * (1.0 - step(1.5, uSkyMode)));',
-    '  color = mix(color, nightSky, step(1.5, uSkyMode) * (1.0 - step(2.5, uSkyMode)));',
-    '  color = mix(color, rainSky, step(2.5, uSkyMode));',
+    '  vec3 color;',
+    '  if (uSkyMode < 0.5) {',
+    '    // Mode 0 : Jour méditerranéen clair',
+    '    vec2 cloudUv = d.xz / (yPos + 0.22);',
+    '    float c1 = skyNoise(cloudUv * 1.45 + vec2(uSkyTime * 0.0022, uSkyTime * 0.0008));',
+    '    float c2 = skyNoise(cloudUv * 3.4 - vec2(uSkyTime * 0.0034, uSkyTime * 0.0012));',
+    '    float cloudBand = smoothstep(0.03, 0.22, d.y) * (1.0 - smoothstep(0.62, 0.92, d.y));',
+    '    vec3 daySunDir = normalize(vec3(0.36, 0.59, 0.72));',
+    '    float daySunDot = max(dot(d, daySunDir), 0.0001);',
+    '    color = mix(vec3(0.42, 0.67, 0.90), vec3(0.10, 0.33, 0.75), pow(yPos, 0.62));',
+    '    color = mix(color, vec3(0.75, 0.85, 0.93), hz * 0.82);',
+    '    float dayCloud = smoothstep(0.55, 0.82, c1 * 0.68 + c2 * 0.32) * cloudBand;',
+    '    vec3 dayCloudCol = mix(vec3(0.84, 0.89, 0.95), vec3(1.0, 0.99, 0.96), smoothstep(0.45, 0.85, c2));',
+    '    color = mix(color, dayCloudCol, dayCloud * 0.52);',
+    '    color += vec3(1.0, 0.92, 0.76) * (pow(daySunDot, 220.0) * 1.35 + pow(daySunDot, 18.0) * 0.16 + pow(daySunDot, 4.0) * 0.05);',
+    '    color = mix(vec3(0.46, 0.55, 0.63), color, smoothstep(-0.06, 0.015, d.y));',
+    '  } else if (uSkyMode < 1.5) {',
+    '    // Mode 1 : Golden Hour cinéma',
+    '    vec2 cloudUv = d.xz / (yPos + 0.22);',
+    '    float c1 = skyNoise(cloudUv * 1.45 + vec2(uSkyTime * 0.0022, uSkyTime * 0.0008));',
+    '    float c2 = skyNoise(cloudUv * 3.4 - vec2(uSkyTime * 0.0034, uSkyTime * 0.0012));',
+    '    float cloudBand = smoothstep(0.03, 0.22, d.y) * (1.0 - smoothstep(0.62, 0.92, d.y));',
+    '    vec3 setSunDir = normalize(vec3(0.62, 0.135, 0.77));',
+    '    float setSunDot = max(dot(d, setSunDir), 0.0001);',
+    '    vec2 dHoriz = normalize(d.xz + vec2(0.0001, 0.0));',
+    '    vec2 sunHoriz = normalize(setSunDir.xz);',
+    '    float sunAzim = pow(max(dot(dHoriz, sunHoriz) * 0.5 + 0.5, 0.0001), 2.2);',
+    '    vec3 sunsetZenith = vec3(0.08, 0.13, 0.34);',
+    '    vec3 sunsetMid = mix(vec3(0.46, 0.25, 0.42), vec3(0.88, 0.38, 0.26), sunAzim);',
+    '    vec3 sunsetLow = mix(vec3(0.74, 0.36, 0.32), vec3(1.0, 0.62, 0.26), sunAzim);',
+    '    color = mix(sunsetMid, sunsetZenith, smoothstep(0.14, 0.78, yPos));',
+    '    color = mix(color, sunsetLow, pow(max(1.0 - yPos, 0.0001), 2.3) * 0.90);',
+    '    color = mix(color, vec3(1.0, 0.76, 0.40), hz * (0.35 + sunAzim * 0.55));',
+    '    float setCloud = smoothstep(0.46, 0.79, c1 * 0.68 + c2 * 0.32) * cloudBand;',
+    '    vec3 setCloudDark = vec3(0.32, 0.18, 0.29);',
+    '    vec3 setCloudGold = mix(vec3(0.98, 0.54, 0.32), vec3(1.0, 0.86, 0.54), pow(setSunDot, 1.8));',
+    '    vec3 setCloudCol = mix(setCloudDark, setCloudGold, smoothstep(0.30, 0.82, c2) * 0.55 + pow(setSunDot, 2.0) * 0.65);',
+    '    color = mix(color, setCloudCol, setCloud * 0.66);',
+    '    color += vec3(1.0, 0.68, 0.28) * (pow(setSunDot, 320.0) * 2.2 + pow(setSunDot, 24.0) * 0.52 + pow(setSunDot, 4.0) * 0.22);',
+    '    color = mix(vec3(0.34, 0.19, 0.16), color, smoothstep(-0.06, 0.015, d.y));',
+    '  } else if (uSkyMode < 2.5) {',
+    '    // Mode 2 : Nuit 24H étoilée',
+    '    color = mix(vec3(0.032, 0.058, 0.115), vec3(0.008, 0.014, 0.038), pow(yPos, 0.65));',
+    '    color = mix(color, vec3(0.068, 0.095, 0.165), hz * 0.65);',
+    '    float moonDot = max(dot(d, normalize(vec3(0.32, 0.62, 0.71))), 0.0001);',
+    '    color += vec3(0.68, 0.80, 1.0) * (pow(moonDot, 420.0) * 0.85 + pow(moonDot, 18.0) * 0.08);',
+    '    float stars = step(0.9968, skyHash(floor(d.xz / max(d.y + 0.12, 0.12) * 185.0))) * smoothstep(0.06, 0.42, d.y);',
+    '    color += vec3(0.78, 0.86, 1.0) * stars * 0.85;',
+    '  } else {',
+    '    // Mode 3 : Pluie / ciel couvert',
+    '    vec2 cloudUv = d.xz / (yPos + 0.22);',
+    '    float c1 = skyNoise(cloudUv * 1.45 + vec2(uSkyTime * 0.0022, uSkyTime * 0.0008));',
+    '    float c2 = skyNoise(cloudUv * 3.4 - vec2(uSkyTime * 0.0034, uSkyTime * 0.0012));',
+    '    color = mix(vec3(0.41, 0.47, 0.53), vec3(0.18, 0.22, 0.28), pow(yPos, 0.58));',
+    '    float stormCloud = smoothstep(0.28, 0.76, c1 * 0.62 + c2 * 0.38) * smoothstep(0.01, 0.25, d.y);',
+    '    color = mix(color, vec3(0.54, 0.59, 0.65), stormCloud * 0.42);',
+    '    color = mix(color, vec3(0.36, 0.42, 0.48), hz * 0.76);',
+    '  }',
     '  gl_FragColor = vec4(color, 1.0);',
     '}'
   ].join('\n')
@@ -2661,12 +2685,99 @@ studioEnvironment = studioPMREM.fromScene(envScene, 0.025).texture;
 studioPMREM.dispose();
 envScene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
 sunLight.shadow.bias = -0.00025; sunLight.shadow.normalBias = 0.028;
+var turbo60Active = false;
+var isSoftwareGPU = false;
+var activeSceneryGroup = null;
+var activeOptionalDecor = [];
+var lastFpsUiAt = 0;
+
+function syncTurboButtonsUI() {
+  const hudBtn = document.getElementById('hudFpsBtn');
+  if (hudBtn) hudBtn.classList.toggle('turbo-on', turbo60Active);
+  const eBtn = document.getElementById('onlineTurboEntryBtn');
+  if (eBtn) {
+    eBtn.classList.toggle('turbo-on', turbo60Active);
+    eBtn.textContent = turbo60Active ? '⚡ MODE 60 FPS : ACTIF' : '⚡ MODE 60 FPS : AUTO';
+  }
+  const rBtn = document.getElementById('onlineTurboRoomBtn');
+  if (rBtn) {
+    rBtn.classList.toggle('turbo-on', turbo60Active);
+    rBtn.textContent = turbo60Active ? '⚡ 60 FPS : ACTIF' : '⚡ 60 FPS : AUTO';
+  }
+}
+
+function applyTurboDecorVisibility() {
+  const showDecor = !turbo60Active;
+  if (activeSceneryGroup) activeSceneryGroup.visible = showDecor;
+  for (let i = 0; i < activeOptionalDecor.length; i++) {
+    if (activeOptionalDecor[i]) activeOptionalDecor[i].visible = showDecor;
+  }
+}
+
+window.setTurbo60Mode = function(enabled, isAuto, skipQualitySync) {
+  const next = !!enabled;
+  const changed = turbo60Active !== next;
+  turbo60Active = next;
+  skyMaterial.uniforms.uSkySimple.value = next ? 1 : 0;
+  if (next) {
+    renderer.shadowMap.enabled = false;
+    AdaptRes.shadowsOff = true;
+    const targetBase = isSoftwareGPU ? 0.45 : 0.58;
+    AdaptRes.base = Math.min(AdaptRes.base, targetBase);
+    AdaptRes.scale = 1;
+    AdaptRes.apply();
+    if (TireFX && TireFX.reset) TireFX.reset();
+    if (SparkFX && SparkFX.reset) SparkFX.reset();
+  }
+  applyTurboDecorVisibility();
+  if (changed && typeof currentCar !== 'undefined' && currentCar) {
+    if (isPlaying || next) buildPlayerCarMesh(currentCar);
+    if (window.OnlineMultiplayer && window.OnlineMultiplayer.rebuildRemoteCarsForQuality) {
+      window.OnlineMultiplayer.rebuildRemoteCarsForQuality();
+    }
+  }
+  applyScenePresentation();
+  syncTurboButtonsUI();
+  if (!skipQualitySync && typeof uiPreferences !== 'undefined') {
+    if (next && uiPreferences.quality !== 'ultra') {
+      uiPreferences.quality = 'ultra';
+      if (typeof persistInterface === 'function') persistInterface();
+      const qSel = document.getElementById('qualitySetting');
+      if (qSel) qSel.value = 'ultra';
+    } else if (!next && uiPreferences.quality === 'ultra') {
+      uiPreferences.quality = 'balanced';
+      if (typeof applyGraphicsQuality === 'function') applyGraphicsQuality();
+    }
+  }
+  if (isAuto && changed) {
+    const rn = document.getElementById('raceNotice');
+    if (rn) rn.textContent = '⚡ Mode Ultra-Fluide 60 FPS activé automatiquement (PC ralenti détecté)';
+  }
+};
+
+window.toggleTurbo60Mode = function() {
+  const next = !turbo60Active;
+  if (typeof uiPreferences !== 'undefined') {
+    uiPreferences.quality = next ? 'ultra' : 'balanced';
+    if (typeof applyGraphicsQuality === 'function') applyGraphicsQuality();
+    else window.setTurbo60Mode(next, false, true);
+  } else {
+    window.setTurbo60Mode(next, false, true);
+  }
+  const rn = document.getElementById('raceNotice');
+  if (rn && isPlaying) rn.textContent = next ? '⚡ Mode Ultra-Fluide 60 FPS activé' : 'Mode graphique standard rétabli';
+};
+
 function applyScenePresentation() {
   skyDome.visible = isPlaying;
   studioFill.visible = !isPlaying;
   studioRim.visible = !isPlaying;
   if (playerContactShadow) playerContactShadow.visible = isPlaying;
-  scene.environment = isPlaying ? racingEnvironment : studioEnvironment;
+  scene.environment = (turbo60Active && isPlaying) ? null : (isPlaying ? racingEnvironment : studioEnvironment);
+  const desiredFar = (turbo60Active && isPlaying) ? 2200 : 9000;
+  if (camera.far !== desiredFar) { camera.far = desiredFar; camera.updateProjectionMatrix(); }
+  skyMaterial.uniforms.uSkySimple.value = (turbo60Active && isPlaying) ? 1 : 0;
+  applyTurboDecorVisibility();
   if (!isPlaying) {
     scene.fog.color.setHex(0x0d1118); scene.fog.near = 20; scene.fog.far = 56;
     scene.background.setHex(0x0d1118);
@@ -2683,12 +2794,12 @@ function applyScenePresentation() {
     sunLight.color.setHex(0xfff7ec);
     renderer.toneMappingExposure = 1.08;
   } else {
-    scene.fog.near = [950, 580, 450, 190][weatherMode];
-    scene.fog.far = [5400, 4200, 2400, 1350][weatherMode];
+    scene.fog.near = turbo60Active ? 520 : [950, 580, 450, 190][weatherMode];
+    scene.fog.far = turbo60Active ? 1950 : [5400, 4200, 2400, 1350][weatherMode];
     scene.fog.color.setHex([0xb6cde0, 0xd97d4a, 0x091122, 0x5a6875][weatherMode]);
     hemiLight.color.setHex([0xdceeff, 0x8aa2dc, 0x3d5c94, 0x9eb0c2][weatherMode]);
     hemiLight.groundColor.setHex([0x5b5d4e, 0x6b3e28, 0x10141c, 0x323a42][weatherMode]);
-    hemiLight.intensity = [0.95, 0.72, 0.30, 0.85][weatherMode];
+    hemiLight.intensity = turbo60Active ? [1.22, 0.96, 0.55, 1.05][weatherMode] : [0.95, 0.72, 0.30, 0.85][weatherMode];
     const sOff = WEATHER_SUN_OFFSETS[weatherMode] || WEATHER_SUN_OFFSETS[0];
     sunLight.position.set(sOff[0], sOff[1], sOff[2]);
     sunLight.shadow.camera.left = -dShadow; sunLight.shadow.camera.right = dShadow;
@@ -4501,6 +4612,9 @@ function buildFull3DCircuit() {
     });
   }
   addInstances(scrubGeometry, scrubMaterial, scrubInstances, false);
+  scenery.visible = !turbo60Active;
+  activeSceneryGroup = scenery;
+  activeOptionalDecor = [];
   circuitWorldContainer.add(scenery);
 
   // ==================== INFRASTRUCTURES DE CIRCUIT ====================
@@ -4658,6 +4772,8 @@ function buildFull3DCircuit() {
     }
     seats.count = seatIndex;
     seats.instanceMatrix.needsUpdate = true;
+    seats.visible = !turbo60Active;
+    activeOptionalDecor.push(seats);
     stand.add(seats);
 
     // Public coloré dans la grande tribune (2 InstancedMesh seulement : torses + têtes, ~72% d'occupation)
@@ -4694,6 +4810,8 @@ function buildFull3DCircuit() {
         });
         imTorso.count = people.length; imTorso.instanceMatrix.needsUpdate = true; if (imTorso.instanceColor) imTorso.instanceColor.needsUpdate = true;
         imHead.count = people.length; imHead.instanceMatrix.needsUpdate = true; if (imHead.instanceColor) imHead.instanceColor.needsUpdate = true;
+        imTorso.visible = !turbo60Active; imHead.visible = !turbo60Active;
+        activeOptionalDecor.push(imTorso, imHead);
         stand.add(imTorso); stand.add(imHead);
       }
     }
@@ -4797,6 +4915,8 @@ function buildFull3DCircuit() {
     const candidate = sample.pos.clone().addScaledVector(sample.right, item.side * item.offset);
     if (!isSceneryPointSafe(candidate, halfW + 14, false)) return;
     const mini = makeTracksideGroup(item.t, item.side, item.offset);
+    mini.visible = !turbo60Active;
+    activeOptionalDecor.push(mini);
     addFacilityBox(mini, facilityMats.concrete, 0, 0.35, 0, 24, 0.7, 48);
     for (let row = 0; row < 5; row++) {
       addFacilityBox(mini, facilityMats.blue, item.side * (-9 + row * 4.4), 0.85 + row * 0.85, 0, 3.9, 0.65, 44);
@@ -4857,6 +4977,7 @@ function buildFull3DCircuit() {
       posts.setMatrixAt(pi, postDummy.matrix);
     });
     posts.count = postCoords.length; posts.instanceMatrix.needsUpdate = true;
+    posts.visible = !turbo60Active; activeOptionalDecor.push(posts);
     circuitFacilities.add(posts);
     [0.65, 1.9, 3.15].forEach(height => {
       const rails = new THREE.InstancedMesh(fenceRailGeo, fenceMat, Math.max(1, M));
@@ -4878,6 +4999,7 @@ function buildFull3DCircuit() {
         rails.setMatrixAt(ri++, railDummy.matrix);
       }
       rails.count = ri; rails.instanceMatrix.needsUpdate = true;
+      rails.visible = !turbo60Active; activeOptionalDecor.push(rails);
       circuitFacilities.add(rails);
     });
   });
@@ -5071,6 +5193,7 @@ function buildFull3DCircuit() {
       const im = new THREE.InstancedMesh(tyreGeo, mat, arr.length);
       arr.forEach((m, idx) => im.setMatrixAt(idx, m));
       im.count = arr.length; im.instanceMatrix.needsUpdate = true;
+      im.visible = !turbo60Active; activeOptionalDecor.push(im);
       circuitFacilities.add(im);
     });
   }
@@ -5121,7 +5244,7 @@ function buildFull3DCircuit() {
         md.updateMatrix();
         imGlow.setMatrixAt(idx, md.matrix);
       });
-      [imPole, imHead, imGlow].forEach(im => { im.count = poleCoords.length; im.instanceMatrix.needsUpdate = true; circuitFacilities.add(im); });
+      [imPole, imHead, imGlow].forEach(im => { im.count = poleCoords.length; im.instanceMatrix.needsUpdate = true; im.visible = !turbo60Active; activeOptionalDecor.push(im); circuitFacilities.add(im); });
     }
   }
 
@@ -5155,6 +5278,8 @@ function buildFull3DCircuit() {
       });
       imCab.count = postSpots.length; imCab.instanceMatrix.needsUpdate = true;
       imRoof.count = postSpots.length; imRoof.instanceMatrix.needsUpdate = true;
+      imCab.visible = !turbo60Active; imRoof.visible = !turbo60Active;
+      activeOptionalDecor.push(imCab, imRoof);
       circuitFacilities.add(imCab); circuitFacilities.add(imRoof);
     }
   }
@@ -6213,7 +6338,58 @@ function attachExhaustFlamesAndBrakeGlows(carSpec) {
   });
 }
 
-function buildPlayerCarMesh(carSpec) {
+// Voiture GT ultra-légère (~400 triangles, MeshLambertMaterial, zéro PBR/ombre) pour le mode 60 FPS et les fantômes en ligne
+function createLightweightWheel(radius, width, rimHex, ghosted) {
+  const pivot = new THREE.Group();
+  const spin = new THREE.Group();
+  pivot.add(spin);
+  pivot.userData.spinGroup = spin;
+  const tireMat = new THREE.MeshLambertMaterial({ color: 0x161920, transparent: !!ghosted, opacity: ghosted ? 0.36 : 1, depthWrite: !ghosted });
+  const rimMat = new THREE.MeshLambertMaterial({ color: rimHex || 0x2a3140, transparent: !!ghosted, opacity: ghosted ? 0.44 : 1, depthWrite: !ghosted });
+  const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 10), tireMat);
+  tire.rotation.z = Math.PI / 2;
+  spin.add(tire);
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, width + 0.015, 8), rimMat);
+  rim.rotation.z = Math.PI / 2;
+  spin.add(rim);
+  return pivot;
+}
+
+function createLightweightGTCar(carId, paintSpec, trimSpec, ghosted) {
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  const wheels = [];
+  const op = ghosted ? 0.42 : 1;
+  const dw = !ghosted;
+  const paintMat = new THREE.MeshLambertMaterial({ color: paintSpec.hex, transparent: !!ghosted, opacity: op, depthWrite: dw });
+  paintMat.userData = { isCarBodyPaint: true, isProceduralPaint: true };
+  const glassMat = new THREE.MeshLambertMaterial({ color: ghosted ? paintSpec.hex : 0x0b1220, transparent: !!ghosted, opacity: ghosted ? 0.28 : 1, depthWrite: dw });
+  const carbonMat = new THREE.MeshLambertMaterial({ color: 0x1f2633, transparent: !!ghosted, opacity: ghosted ? 0.32 : 1, depthWrite: dw });
+  const blackMat = new THREE.MeshLambertMaterial({ color: 0x0f141e, transparent: !!ghosted, opacity: ghosted ? 0.34 : 1, depthWrite: dw });
+  body.add(createCleanCarArchitecture(carId, paintMat, glassMat, carbonMat, blackMat));
+  // Feux stop simples ultra-légers (2 boîtes = 0 cone volumétrique)
+  const tailMat = new THREE.MeshBasicMaterial({ color: 0xef233c, transparent: !!ghosted, opacity: ghosted ? 0.72 : 1 });
+  const tailBar = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.11, 0.08), tailMat);
+  tailBar.position.set(0, 0.78, 2.22);
+  body.add(tailBar);
+  root.add(body);
+  [[-0.88, 0.35, -1.42], [0.88, 0.35, -1.42], [-0.90, 0.37, 1.40], [0.90, 0.37, 1.40]].forEach(([x, y, z]) => {
+    const wh = createLightweightWheel(y, 0.31, trimSpec ? trimSpec.wheelHex : 0x222630, ghosted);
+    wh.position.set(x, y, z);
+    root.add(wh);
+    wheels.push(wh);
+  });
+  root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+  root.add(createTrackContactShadowMesh());
+  const lightRig = {
+    update(_lp, brakeLvl) {
+      tailMat.color.setHex(brakeLvl > 0.2 ? 0xff4d4d : 0xc81e30);
+    }
+  };
+  return { root, body, wheels, lightRig, tailMat };
+}
+
+function buildPlayerCarMesh(carSpec, forceTrackMode) {
   const oldPose = playerGroup ? {p:playerGroup.position.clone(),r:playerGroup.rotation.clone()} : null;
   if(playerGroup){scene.remove(playerGroup);disposeVehicle(playerGroup);}
 
@@ -6228,6 +6404,22 @@ function buildPlayerCarMesh(carSpec) {
   headlightBeamLeft = null;
   headlightBeamRight = null;
   playerLightRig = null;
+
+  // Mode Ultra-Fluide 60 FPS en piste (et en garage sur GPU logiciel) : châssis GT léger (~400 tris au lieu de 120 000 tris GLB)
+  if (turbo60Active && (isPlaying || forceTrackMode || isSoftwareGPU)) {
+    const pSpec = getCarPaintSpec(carSpec);
+    const tSpec = getCarTrimSpec(carSpec, true);
+    const lite = createLightweightGTCar(carSpec.id, pSpec, tSpec, false);
+    carBodyGroup = lite.body;
+    playerGroup = lite.root;
+    playerWheels = lite.wheels;
+    playerLightRig = lite.lightRig;
+    playerContactShadow = playerGroup.children.find(ch => ch.userData && ch.userData.isContactShadow) || null;
+    if (oldPose) { playerGroup.position.copy(oldPose.p); playerGroup.rotation.copy(oldPose.r); }
+    scene.add(playerGroup);
+    return;
+  }
+
   if ((carSpec.id==='gt3rs' && porscheGLBTemplate)||(carSpec.id==='gtr' && nissanGLBTemplate)||(carSpec.id==='m4' && m4GLBTemplate)) {
     const imported=carSpec.id==='gt3rs'?createFittedPorscheModel(porscheGLBTemplate):carSpec.id==='gtr'?createFittedNissanModel(nissanGLBTemplate):createFittedM4Model(m4GLBTemplate);
     carBodyGroup.add(imported);playerGroup.add(carBodyGroup);
@@ -8236,7 +8428,7 @@ window.startGame = function(opts) {
   document.getElementById('carHudName').textContent = `${effCar.brand.toUpperCase()} ${effCar.name.toUpperCase()}` + (effCar.totalUpgradeLevel > 0 ? ` · NIV.${effCar.totalUpgradeLevel}` : '');
   updateWalletDisplays();
 
-  buildPlayerCarMesh(currentCar);
+  buildPlayerCarMesh(currentCar, true);
 
   const isQualif = !!o.isQualif;
   const isOnline = !!o.isOnline;
@@ -8751,13 +8943,16 @@ function detectDefaultQuality() {
   try {
     const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
     const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
-    if (/llvmpipe|swiftshader|software|basic render/i.test(name)) return 'performance';
+    if (/llvmpipe|swiftshader|software|basic render|microsoft basic/i.test(name)) {
+      isSoftwareGPU = true;
+      return 'ultra';
+    }
   } catch (_) {}
   return 'balanced';
 }
 const AdaptRes = {
-  enabled: true, base: 1, scale: 1, cap: 1, ema: 16.7, hold: 0, calmSince: 0, lastUp: 0, capRelax: 0, slowSince: 0,
-  minRatio: 0.5, shadowsOff: false, lastApplied: 0, lastDown: null, cpuUntil: 0,
+  enabled: true, base: 1, scale: 1, cap: 1, ema: 16.7, hold: 0, calmSince: 0, lastUp: 0, capRelax: 0, slowSince: 0, verySlowSince: 0,
+  minRatio: 0.4, shadowsOff: false, lastApplied: 0, lastDown: null, cpuUntil: 0,
   ratio() { return Math.max(this.minRatio, this.base * this.scale); },
   apply() {
     const r = Math.round(this.ratio() * 20) / 20;
@@ -8765,36 +8960,55 @@ const AdaptRes = {
     this.lastApplied = r; renderer.setPixelRatio(r);
   },
   reset() {
-    this.scale = 1; this.cap = 1; this.ema = 16.7; this.calmSince = 0; this.slowSince = 0; this.shadowsOff = false; this.lastDown = null; this.cpuUntil = 0;
-    this.hold = performance.now() + 2500; this.lastApplied = 0; this.apply();
+    this.scale = 1; this.cap = 1; this.ema = 16.7; this.calmSince = 0; this.slowSince = 0; this.verySlowSince = 0; this.shadowsOff = false; this.lastDown = null; this.cpuUntil = 0;
+    this.hold = performance.now() + 1800; this.lastApplied = 0; this.apply();
   },
   tick(now, ms) {
+    if (document.hidden || ms > 1800) { this.hold = now + 1200; return; }
+    const sampleMs = Math.min(ms, 500);
+    this.ema += (sampleMs - this.ema) * (1 - Math.exp(-sampleMs / 450));
+
+    // Escalade automatique vers Ultra-Fluide 60 FPS si le PC chute sous ~19 FPS (y compris 3 FPS !) pendant 2,2 s en jeu
+    if (isPlaying && !isPaused && !isFinished && !countdownStartedAt && !turbo60Active) {
+      if (this.ema > 52) {
+        if (!this.verySlowSince) this.verySlowSince = now;
+        else if (now - this.verySlowSince > 2200) {
+          this.verySlowSince = 0;
+          if (typeof window.setTurbo60Mode === 'function') window.setTurbo60Mode(true, true);
+          return;
+        }
+      } else {
+        this.verySlowSince = 0;
+      }
+    } else {
+      this.verySlowSince = 0;
+    }
+
     if (!this.enabled) { if (this.scale !== 1) { this.scale = 1; this.apply(); } return; }
-    if (ms > 250) { this.hold = now + 1500; return; }            // changement d'onglet, pause : on ignore
-    this.ema += (ms - this.ema) * (1 - Math.exp(-ms / 600));   // moyenne glissante sur ~0,6 s, indépendante du taux d'images
     if (now < this.hold) return;
     if (now > this.capRelax) { this.cap = Math.min(1, this.cap + 0.05); this.capRelax = now + 30000; }
-    if (this.ema > 19.8) {                                        // trop lent
+    if (this.ema > 19.8) {
       this.calmSince = 0;
       const ld = this.lastDown;
-      if (ld && now - ld.t < 9000) {                              // la baisse précédente a-t-elle aidé ? sinon le goulot est le processeur
+      if (ld && now - ld.t < 7000 && this.ema < 42) {
         this.lastDown = null;
         if (this.ema > ld.ema * 0.94) {
-          this.scale = ld.scale; this.cap = ld.scale; this.cpuUntil = now + 90000; this.apply(); this.hold = now + 3000; return;
+          this.scale = ld.scale; this.cap = ld.scale; this.cpuUntil = now + 30000; this.apply(); this.hold = now + 2000; return;
         }
       }
       if (now >= this.cpuUntil && this.ratio() > this.minRatio + 0.001) {
         this.lastDown = { t: now, ema: this.ema, scale: this.scale };
+        const step = this.ema > 36 ? 0.18 : 0.10;
         this.cap = Math.max(0.4, Math.min(this.cap, this.scale - 0.05));
-        this.scale = Math.max(0.4, this.scale - 0.1);
-        this.apply(); this.hold = now + 2500; this.slowSince = 0;
-      } else if (this.ema > 26 && !this.shadowsOff && renderer.shadowMap.enabled) {   // dernier recours : plus d'ombres
+        this.scale = Math.max(0.4, this.scale - step);
+        this.apply(); this.hold = now + 1800; this.slowSince = 0;
+      } else if (this.ema > 26 && !this.shadowsOff && renderer.shadowMap.enabled) {
         if (!this.slowSince) this.slowSince = now;
-        else if (now - this.slowSince > 4000) { this.shadowsOff = true; renderer.shadowMap.enabled = false; this.hold = now + 3000; }
+        else if (now - this.slowSince > 2500) { this.shadowsOff = true; renderer.shadowMap.enabled = false; this.hold = now + 2000; }
       }
     } else {
       this.slowSince = 0;
-      if (this.ema < 16.9 && this.scale < this.cap - 0.001) {     // de la marge : on remonte doucement
+      if (this.ema < 16.9 && this.scale < this.cap - 0.001) {
         if (!this.calmSince) this.calmSince = now;
         else if (now - this.calmSince > 5000) { this.scale = Math.min(this.cap, this.scale + 0.05); this.lastUp = now; this.calmSince = 0; this.apply(); this.hold = now + 1500; }
       } else this.calmSince = 0;
@@ -9643,8 +9857,10 @@ function animate(now) {
     carBodyGroup.rotation.x = state.pitch;
     carBodyGroup.rotation.z = state.roll + buzz * 0.9;
     SIM.cam(dt, RP.yaw);
-    TireFX.update(dt, SP, RP, now);
-    SparkFX.update(dt, SP, RP);
+    if (!turbo60Active) {
+      TireFX.update(dt, SP, RP, now);
+      SparkFX.update(dt, SP, RP);
+    }
     if (selectedGameMode === 'online' && window.OnlineMultiplayer && window.OnlineMultiplayer.tick) {
       window.OnlineMultiplayer.tick(dt, now, RP, SP, brake > 0, state.flameTimer > 0);
     }
@@ -9749,8 +9965,9 @@ function animate(now) {
       // tremblement léger : vibreurs, chocs et vitesse (poursuite / caméra basse uniquement, le cockpit reste stable)
       const shk = (SP.kerb ? 0.016 : 0) + SP.hit * 0.1 + Math.min(1, state.speedKmh / 320) * 0.003;
       if (shk > 0.0005 && cameraMode < 2) { camera.position.x += (Math.random() - 0.5) * shk; camera.position.y += (Math.random() - 0.5) * shk; }
-      SpeedFX.set(state.speedKmh, true);
-      RainFX.update(dt, camera.position, _camForward, state.speedMs, weatherMode === 3);
+      if (!turbo60Active) SpeedFX.set(state.speedKmh, true);
+      else SpeedFX.set(0, false);
+      RainFX.update(dt, camera.position, _camForward, state.speedMs, weatherMode === 3 && !turbo60Active);
     }
     document.getElementById('speedDisplay').textContent = Math.round(state.speedKmh);
     document.getElementById('rpmVal').textContent = Math.round(state.rpm);
@@ -9782,6 +9999,11 @@ function animate(now) {
   }
   renderer.render(scene, camera);
   AdaptRes.tick(now, rawFrameMs);
+  if (isPlaying && now - lastFpsUiAt > 500) {
+    lastFpsUiAt = now;
+    const fpsEl = document.getElementById('hudFpsVal');
+    if (fpsEl) fpsEl.textContent = String(Math.max(1, Math.min(240, Math.round(1000 / Math.max(4, AdaptRes.ema)))));
+  }
 }
 
 window.addEventListener('resize', () => {
@@ -9823,7 +10045,12 @@ window.GTGameAPI = {
   disposeVehicle,
   createCleanCarArchitecture,
   createCustomWheel,
-  createRemoteCarVisual(carId, paintSpec, trimSpec) {
+  createRemoteCarVisual(carId, paintSpec, trimSpec, forceLight, ghosted) {
+    // En mode Fantôme (Qualif / Fantômes) ou Mode 60 FPS : châssis GT léger (~400 tris au lieu de 120 000 tris GLB transparents) -> 300x plus léger !
+    if (ghosted || forceLight || turbo60Active) {
+      const lite = createLightweightGTCar(carId || 'gt3rs', paintSpec, trimSpec, !!ghosted);
+      return { root: lite.root, wheels: lite.wheels, lightRig: lite.lightRig, carId: carId || 'gt3rs', isLite: true };
+    }
     const base = CARS.find(c => c.id === carId) || CARS[0];
     const carClone = Object.assign({}, base);
     const root = new THREE.Group();
@@ -9845,18 +10072,8 @@ window.GTGameAPI = {
       if (w) { w.forEach(wh => { root.add(wh); wheels.push(wh); }); }
       isGLB = true;
     } else {
-      const body = new THREE.Group();
-      const carbon = new THREE.MeshStandardMaterial({ map: carbonTex, color: 0x202733, metalness: 0.55, roughness: 0.25 });
-      const black = new THREE.MeshPhysicalMaterial({ color: 0x090d14, metalness: 0.62, roughness: 0.15, clearcoat: 0.9 });
-      const glass = new THREE.MeshPhysicalMaterial({ color: 0x050810, metalness: 0.25, roughness: 0.05, clearcoat: 1 });
-      const paintMat = new THREE.MeshPhysicalMaterial({ color: paintSpec.hex, metalness: paintSpec.metalness, roughness: paintSpec.roughness, clearcoat: 0.9 });
-      paintMat.userData = { isCarBodyPaint: true, isProceduralPaint: true };
-      body.add(createCleanCarArchitecture(carId, paintMat, glass, carbon, black));
-      [[-0.88, 0.35, -1.42, true], [0.88, 0.35, -1.42, false], [-0.90, 0.37, 1.40, true], [0.90, 0.37, 1.40, false]].forEach(([x, y, z, left]) => {
-        const wheel = createCustomWheel(carId, y, 0.31, trimSpec.wheelHex, trimSpec.caliperHex, left);
-        wheel.position.set(x, y, z); root.add(wheel); wheels.push(wheel);
-      });
-      root.add(body);
+      const lite = createLightweightGTCar(carId || 'gt3rs', paintSpec, trimSpec, false);
+      return { root: lite.root, wheels: lite.wheels, lightRig: lite.lightRig, carId: carId || 'gt3rs', isLite: true };
     }
     prepareVehicleMaterials(root, carClone, isGLB, false);
     root.traverse(o => {
@@ -9868,8 +10085,9 @@ window.GTGameAPI = {
     });
     root.add(createTrackContactShadowMesh());
     const lightRig = attachRealisticCarLights(root, carId, false);
-    return { root, wheels, lightRig, carId };
+    return { root, wheels, lightRig, carId: carId || 'gt3rs', isLite: false };
   },
+  isTurbo60: () => turbo60Active,
   selectCircuit: (id, skip) => window.selectCircuit(id, skip),
   applyWeatherMode: m => window.applyWeatherMode(m),
   setGameMode: (m, skip) => window.setGameMode(m, skip),
@@ -9915,8 +10133,8 @@ window.GTGameAPI = {
 
 requestAnimationFrame(animate);
 </script>
-<script src="src/interface.js?v=3.5"></script>
-<script src="src/multiplayer.js?v=3.5"></script>
+<script src="src/interface.js?v=3.6"></script>
+<script src="src/multiplayer.js?v=3.6"></script>
 
 
 

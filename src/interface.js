@@ -6,21 +6,23 @@ function persistInterface() {
   try { localStorage.setItem('gt-interface-v2', JSON.stringify(uiPreferences)); } catch (_) {}
 }
 function applyGraphicsQuality() {
-  const quality = ['performance','balanced','high'].includes(uiPreferences.quality) ? uiPreferences.quality : 'balanced';
+  const quality = ['ultra','performance','balanced','high'].includes(uiPreferences.quality) ? uiPreferences.quality : 'balanced';
   uiPreferences.quality = quality;
+  const isUltra = quality === 'ultra';
   // Cap render resolution to avoid GPU-bound frame spikes on high-DPI screens.
-  const dpr = quality === 'high' ? 1.25 : quality === 'balanced' ? 1 : 0.75;
+  const dpr = quality === 'high' ? 1.25 : quality === 'balanced' ? 1 : quality === 'performance' ? 0.72 : (typeof isSoftwareGPU !== 'undefined' && isSoftwareGPU ? 0.45 : 0.56);
   AdaptRes.enabled = uiPreferences.adaptive !== false;
   AdaptRes.base = Math.min(window.devicePixelRatio || 1, dpr);
   AdaptRes.reset();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = quality !== 'performance';
-  // Soft PCF filtering and large maps caused visible frame-time spikes.
-  // PCFShadowMap stays crisp enough while keeping the race near the display refresh rate.
+  renderer.shadowMap.enabled = quality !== 'performance' && !isUltra;
   const shadowSize = quality === 'high' ? 1024 : quality === 'balanced' ? 512 : 256;
   if (sunLight.shadow.mapSize.x !== shadowSize) {
     sunLight.shadow.mapSize.set(shadowSize, shadowSize);
     if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+  }
+  if (typeof window.setTurbo60Mode === 'function') {
+    window.setTurbo60Mode(isUltra, false, true);
   }
   persistInterface();
 }
