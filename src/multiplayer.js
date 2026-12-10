@@ -732,18 +732,38 @@
 
   const peerOptions = {
     debug: 0,
+    pingInterval: 5000,
     config: {
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun.cloudflare.com:3478' }
-      ]
+        { urls: 'stun:stun.cloudflare.com:3478' },
+        { urls: 'stun:openrelay.metered.ca:80' },
+        { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+        { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+        { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+        { urls: 'turns:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+      ],
+      iceCandidatePoolSize: 4
     }
   };
 
-  async function createRoom() {
+  function bindAutoReconnect(peer) {
+    peer.on('disconnected', () => {
+      if (stateNet.peer === peer && !peer.destroyed) {
+        setTimeout(() => {
+          if (stateNet.peer === peer && !peer.destroyed && peer.disconnected) {
+            try { peer.reconnect(); } catch (_) {}
+          }
+        }, 1200);
+      }
+    });
+  }
+
+  async function createRoom(retryCount) {
+    const attempt = retryCount || 0;
     try {
-      setStatus('Connexion au service WebRTC en cours...', 'info');
+      setStatus('Connexion au service WebRTC (P2P + Relais 443)...', 'info');
       const PeerCtor = await loadPeerJS();
       disconnectSilent();
       const code = makeRoomCode();
@@ -760,16 +780,18 @@
         format: 'qualif',
         collisions: 'ghost'
       };
+      bindAutoReconnect(peer);
 
       peer.on('open', () => {
+        if (stateNet.peer !== peer) return;
         stateNet.connected = true;
         stateNet.phase = 'lobby';
         const myProf = buildMyProfile(peerId);
         myProf.ready = true;
         stateNet.roster.set(peerId, myProf);
-        setStatus(`Salon ${code} ouvert ! Partage le code à tes potes.`, 'ok');
+        setStatus(`Salon ${code} ouvert ! Partage le code ou le lien à tes potes.`, 'ok');
         const log = document.getElementById('onlineChatLog'); if (log) log.innerHTML = '';
-        appendChat('', `Salon privé ${code} créé. En attente de tes amis...`, true);
+        appendChat('', `Salon privé ${code} créé (P2P + Relais 443 actif). En attente de tes amis...`, true);
         renderLobbyUI();
       });
 
@@ -779,6 +801,9 @@
           stateNet.guestConns.set(conn.peer, conn);
         });
         conn.on('data', data => handleHostMessage(conn.peer, data));
+        conn.on('error', () => {
+          stateNet.guestConns.delete(conn.peer);
+        });
         conn.on('close', () => {
           const left = stateNet.roster.get(conn.peer);
           stateNet.guestConns.delete(conn.peer);
@@ -801,7 +826,22 @@
       });
 
       peer.on('error', err => {
-        setStatus(`Erreur réseau : ${err && err.type ? err.type : 'connexion impossible'}. Réessaie.`, 'error');
+        if (stateNet.peer !== peer) return;
+        const t = err && err.type ? err.type : '';
+        if (t === 'unavailable-id' && !stateNet.connected && attempt < 2) {
+          createRoom(attempt + 1);
+          return;
+        }
+        if (t === 'peer-unavailable' && stateNet.connected) {
+          appendChat('', "Un invité n'a pas réussi à finaliser la connexion (délai ou pare-feu). Le salon reste ouvert : il peut réessayer.", true);
+          return;
+        }
+        if (t === 'network' || t === 'disconnected' || t === 'server-error') {
+          setStatus('Signal WebRTC momentanément coupé · reconnexion automatique...', 'info');
+          if (!peer.destroyed && peer.disconnected) { try { peer.reconnect(); } catch (_) {} }
+          return;
+        }
+        setStatus(`Erreur réseau : ${t || 'connexion impossible'}. Réessaie.`, 'error');
       });
     } catch (err) {
       setStatus(err.message || 'Impossible de créer le salon.', 'error');
@@ -816,7 +856,7 @@
         setStatus('Entre un code de salon valide (ex. GT4829).', 'error');
         return;
       }
-      setStatus(`Connexion au salon ${raw}...`, 'info');
+      setStatus(`Recherche du salon ${raw}...`, 'info');
       const PeerCtor = await loadPeerJS();
       disconnectSilent();
       const guestId = 'prgtv3-g-' + Math.random().toString(36).slice(2, 9);
@@ -825,19 +865,36 @@
       stateNet.isHost = false;
       stateNet.roomCode = raw;
       stateNet.myPeerId = guestId;
+      bindAutoReconnect(peer);
+
+      let timeoutId = null;
+      let slowNoticeId = null;
+      const clearJoinTimers = () => {
+        if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
+        if (slowNoticeId) { clearTimeout(slowNoticeId); slowNoticeId = null; }
+      };
 
       peer.on('open', () => {
-        const conn = peer.connect(PEER_PREFIX + raw, { reliable: true });
+        if (stateNet.peer !== peer) return;
+        setStatus(`Négociation WebRTC avec le salon ${raw}...`, 'info');
+        const conn = peer.connect(PEER_PREFIX + raw, { reliable: true, serialization: 'json' });
         stateNet.hostConn = conn;
-        const timeoutId = setTimeout(() => {
-          if (!stateNet.connected) {
-            setStatus(`Salon ${raw} introuvable ou bloqué par le pare-feu réseau.`, 'error');
+        slowNoticeId = setTimeout(() => {
+          if (stateNet.peer === peer && !stateNet.connected) {
+            setStatus(`Passage via le relais sécurisé 443 vers ${raw}...`, 'info');
+          }
+        }, 5500);
+        timeoutId = setTimeout(() => {
+          if (stateNet.peer === peer && !stateNet.connected) {
+            clearJoinTimers();
+            setStatus(`Impossible de joindre ${raw} (hôte déconnecté ou pare-feu strict). Réessaie ou passe en 4G.`, 'error');
             disconnectSilent();
             renderLobbyUI();
           }
-        }, 9000);
+        }, 20000);
         conn.on('open', () => {
-          clearTimeout(timeoutId);
+          clearJoinTimers();
+          if (stateNet.peer !== peer) return;
           stateNet.connected = true;
           stateNet.phase = 'lobby';
           const myProf = buildMyProfile(guestId);
@@ -850,20 +907,43 @@
           renderLobbyUI();
         });
         conn.on('data', handleGuestMessage);
+        conn.on('error', () => {
+          if (stateNet.peer === peer && !stateNet.connected) {
+            clearJoinTimers();
+            setStatus(`Connexion refusée par le salon ${raw}. Réessaie.`, 'error');
+            disconnectSilent();
+            renderLobbyUI();
+          }
+        });
         conn.on('close', () => {
+          clearJoinTimers();
+          if (stateNet.peer !== peer) return;
+          const wasConnected = stateNet.connected;
           const wasPlaying = global.GTGameAPI.isPlaying;
           disconnectSilent();
-          setStatus("L'hôte a fermé le salon.", 'error');
+          setStatus(wasConnected ? "L'hôte a fermé le salon." : `La connexion au salon ${raw} a été interrompue.`, 'error');
           if (wasPlaying) global.GTGameAPI.openGarage();
           openOnlineLobbyModal();
         });
       });
 
       peer.on('error', err => {
-        const msg = (err && err.type === 'peer-unavailable')
-          ? `Aucun salon actif trouvé pour le code ${raw}.`
-          : `Erreur WebRTC (${err && err.type ? err.type : 'réseau'}).`;
-        setStatus(msg, 'error');
+        if (stateNet.peer !== peer) return;
+        const t = err && err.type ? err.type : '';
+        if (t === 'peer-unavailable') {
+          clearJoinTimers();
+          disconnectSilent();
+          setStatus(`Aucun salon actif trouvé pour le code ${raw}. Vérifie le code (l'hôte doit laisser son salon ouvert).`, 'error');
+          renderLobbyUI();
+          return;
+        }
+        if ((t === 'network' || t === 'disconnected') && stateNet.connected) {
+          setStatus('Reconnexion au serveur de signalisation...', 'info');
+          if (!peer.destroyed && peer.disconnected) { try { peer.reconnect(); } catch (_) {} }
+          return;
+        }
+        clearJoinTimers();
+        setStatus(`Erreur WebRTC (${t || 'réseau'}). Réessaie.`, 'error');
       });
     } catch (err) {
       setStatus(err.message || 'Connexion impossible.', 'error');
