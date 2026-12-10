@@ -422,4 +422,99 @@ body[data-telemetry=true] #physicsTelemetry{display:block}
   .mode-description,.orbit-hint{display:none}
   .start-btn{padding:10px 22px}
 }
+/* ==================== V3.1 : FEUX FIA 5-LUMIÈRES, QUALIF, MODE PHOTO, CHAMPIONNAT & SALON EN LIGNE ==================== */
+#raceCountdown{flex-direction:column;gap:14px}
+.fia-start-lights{display:flex;gap:12px;padding:10px 18px;border-radius:12px;background:rgba(9,13,20,.92);border:1px solid rgba(255,255,255,.16);box-shadow:0 12px 32px rgba(0,0,0,.55)}
+.fia-start-lights span{width:24px;height:24px;border-radius:50%;background:#260909;border:2px solid #3f1616;box-shadow:inset 0 2px 4px rgba(0,0,0,.6);transition:background .08s,box-shadow .08s}
+.fia-start-lights span.lit{background:#ff2424;border-color:#ff7b7b;box-shadow:0 0 18px #ff2424,0 0 36px rgba(255,36,36,.65)}
+
+#qualifHudBadge{display:none;padding:4px 10px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.9px;border:1px solid transparent}
+#qualifHudBadge.active{display:inline-flex;background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.6);color:#fde68a}
+#qualifHudBadge.flying{display:inline-flex;background:rgba(168,85,247,.24);border-color:rgba(192,132,252,.72);color:#f3e8ff}
+#qualifHudBadge.invalid{display:inline-flex;background:rgba(239,68,68,.24);border-color:rgba(248,113,113,.75);color:#fecaca}
+#qualifHudBadge.champ{display:inline-flex;background:rgba(234,179,8,.20);border-color:rgba(250,204,21,.68);color:#fef08a}
+#qualifHudBadge.online{display:inline-flex;background:rgba(14,165,233,.20);border-color:rgba(56,189,248,.68);color:#bae6fd}
+
+#photoModeBar{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:260;display:none;align-items:center;gap:12px;padding:10px 16px;border-radius:14px;background:rgba(10,14,22,.84);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.16);color:#f1f5f9;font-size:11px;box-shadow:0 12px 36px rgba(0,0,0,.55)}
+#photoModeBar .photo-badge{font-weight:800;letter-spacing:1.1px;color:#38bdf8}
+#photoModeBar .photo-hint{color:#cbd5e1}
+#photoModeBar button{border:1px solid rgba(255,255,255,.22);border-radius:8px;background:rgba(255,255,255,.08);color:#f8fafc;padding:6px 12px;font-size:10px;font-weight:700;letter-spacing:.7px;cursor:pointer}
+#photoModeBar button.primary{background:#e54c38;border-color:#ff7b6b}
+
+.mode-pill.online-mode-pill{border-color:rgba(56,189,248,.45);color:#bae6fd}
+.mode-pill.online-mode-pill.active,.mode-pill.online-mode-pill:hover{background:linear-gradient(135deg,#0284c7,#0ea5e9);border-color:#7dd3fc;color:#fff}
+
+.champ-standings-box{margin:10px 0 12px;padding:10px 12px;border-radius:10px;background:rgba(234,179,8,.08);border:1px solid rgba(250,204,21,.34)}
+.champ-standings-title{font-size:11px;font-weight:800;letter-spacing:1.1px;color:#fde047;margin-bottom:8px;text-align:center}
+
+/* Salon Multijoueur En Ligne */
+#onlineLobbyOverlay{z-index:290}
+.online-dialog{width:min(900px,95vw);max-height:92vh;overflow-y:auto;background:linear-gradient(180deg,rgba(15,21,34,.97),rgba(9,13,22,.98));border:1px solid rgba(56,189,248,.32);border-radius:18px;padding:22px 24px;color:#f1f5f9;box-shadow:0 24px 70px rgba(0,0,0,.72)}
+.online-header{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px}
+.online-kicker{display:block;font-size:10px;font-weight:800;letter-spacing:1.8px;color:#38bdf8;margin-bottom:3px}
+.online-header h2{margin:0;font-size:20px;letter-spacing:.8px}
+.online-status-banner{padding:9px 13px;border-radius:10px;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.34);color:#e0f2fe;font-size:12px;margin-bottom:14px}
+.online-status-banner[data-tone=ok]{background:rgba(34,197,94,.14);border-color:rgba(74,222,128,.42);color:#dcfce7}
+.online-status-banner[data-tone=error]{background:rgba(239,68,68,.16);border-color:rgba(248,113,113,.48);color:#fee2e2}
+.online-identity-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.10);margin-bottom:14px}
+.online-field{display:flex;align-items:center;gap:10px;font-size:11px;font-weight:700;letter-spacing:1px;color:#94a3b8}
+.online-field input{background:#0b111d;border:1px solid rgba(255,255,255,.22);border-radius:8px;color:#f8fafc;padding:8px 12px;font-size:13px;font-weight:700;min-width:170px}
+.online-car-summary{display:flex;align-items:center;gap:8px;font-size:12px;color:#cbd5e1}
+.online-car-dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid rgba(255,255,255,.55);flex-shrink:0}
+.online-entry-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px}
+.online-action-card{padding:16px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.11);display:flex;flex-direction:column;gap:10px}
+.online-action-card h3{margin:0;font-size:14px;letter-spacing:1.1px;color:#f8fafc}
+.online-action-card p{margin:0;font-size:12px;line-height:1.45;color:#94a3b8;flex:1}
+.online-join-row{display:flex;gap:8px}
+.online-join-row input{flex:1;background:#0b111d;border:1px solid rgba(56,189,248,.42);border-radius:8px;color:#fff;padding:10px 12px;font-size:14px;font-weight:800;letter-spacing:2px;text-transform:uppercase}
+.online-primary-btn,.online-join-btn,.online-start-btn{padding:10px 16px;font-size:11px;min-width:0}
+.online-note{font-size:11px;color:#94a3b8;line-height:1.4}
+
+.online-room-code-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;border-radius:14px;background:rgba(14,165,233,.10);border:1px solid rgba(56,189,248,.38);margin-bottom:14px}
+.online-code-box small{display:block;font-size:9px;letter-spacing:1.5px;color:#7dd3fc}
+.online-code-box strong{font-size:28px;letter-spacing:4px;color:#fff;font-family:monospace}
+.online-code-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.online-role-pill{padding:5px 10px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:1px;background:rgba(255,255,255,.10);color:#e2e8f0}
+.online-role-pill.host{background:rgba(234,179,8,.22);color:#fef08a;border:1px solid rgba(250,204,21,.5)}
+.online-role-pill.guest{background:rgba(56,189,248,.22);color:#bae6fd;border:1px solid rgba(56,189,248,.5)}
+
+.online-room-body{display:grid;grid-template-columns:1fr 1.25fr;gap:14px;margin-bottom:14px}
+.online-settings-col,.online-roster-col{padding:14px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.10);display:flex;flex-direction:column;gap:9px}
+.online-settings-col h4,.online-roster-col h4{margin:0 0 2px;font-size:11px;letter-spacing:1.4px;color:#94a3b8}
+.online-opt{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:#cbd5e1}
+.online-opt select{background:#0b111d;border:1px solid rgba(255,255,255,.20);border-radius:8px;color:#f8fafc;padding:6px 10px;font-size:11px;max-width:62%}
+.online-opt select:disabled{opacity:.65;cursor:not-allowed}
+.online-qualif-rule{margin-top:4px;padding:8px 10px;border-radius:8px;background:rgba(168,85,247,.12);border:1px solid rgba(192,132,252,.35);font-size:11px;line-height:1.4;color:#e9d5ff}
+
+.online-roster-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.online-player-list{display:flex;flex-direction:column;gap:6px;min-height:120px}
+.online-player-row{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.online-player-row.me{border-color:rgba(56,189,248,.45);background:rgba(56,189,248,.09)}
+.op-idx{font-size:11px;font-weight:800;min-width:22px}
+.op-info{flex:1;min-width:0}
+.op-info strong{display:block;font-size:12px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.op-info small{display:block;font-size:10px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.op-ping{font-size:10px;color:#94a3b8;font-family:monospace}
+.op-ready{font-size:9px;font-weight:800;padding:3px 7px;border-radius:999px;letter-spacing:.7px}
+.op-ready.ok{background:rgba(34,197,94,.22);color:#86efac;border:1px solid rgba(74,222,128,.45)}
+.op-ready.wait{background:rgba(148,163,184,.15);color:#cbd5e1}
+.op-ready.host-tag{background:rgba(234,179,8,.20);color:#fde047}
+
+.online-chat-box{margin-top:auto;display:flex;flex-direction:column;gap:6px}
+.online-chat-log{height:84px;overflow-y:auto;padding:7px 9px;border-radius:8px;background:rgba(6,10,18,.72);border:1px solid rgba(255,255,255,.08);font-size:11px;display:flex;flex-direction:column;gap:4px}
+.online-chat-msg.system{color:#7dd3fc;font-style:italic}
+.online-chat-input-row{display:flex;gap:6px}
+.online-chat-input-row input{flex:1;background:#0b111d;border:1px solid rgba(255,255,255,.18);border-radius:7px;color:#f8fafc;padding:6px 9px;font-size:11px}
+
+.online-room-footer{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding-top:6px;border-top:1px solid rgba(255,255,255,.10)}
+.online-ready-btn.is-ready{background:rgba(34,197,94,.24);border-color:#4ade80;color:#dcfce7}
+
+.online-return-pill{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:255;display:none;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:rgba(14,165,233,.92);border:1px solid #bae6fd;color:#fff;font-size:11px;font-weight:800;letter-spacing:.9px;cursor:pointer;box-shadow:0 8px 26px rgba(0,0,0,.5)}
+
+@media(max-width:760px){
+  .online-entry-grid,.online-room-body{grid-template-columns:1fr}
+  .online-room-footer{justify-content:stretch}
+  .online-room-footer button{flex:1}
+  #photoModeBar .photo-hint{display:none}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;scroll-behavior:auto!important}}
